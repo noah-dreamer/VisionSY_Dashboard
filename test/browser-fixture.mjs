@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
-export const credentials = JSON.parse(readFileSync(process.env.VISIONSY_LAYOUT_CREDENTIALS || new URL('../../VisionSY_Daemon/deploy/docker/.split-local/credentials.json',import.meta.url),'utf8'));
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+export const credentials = JSON.parse(readFileSync(process.env.VISIONSY_LAYOUT_CREDENTIALS || join(homedir(), 'docker-compose/visionsy-test/credentials.json'),'utf8'));
 export async function unlock(page, { connect = true } = {}) {
   await page.locator('#auth-form').waitFor();
   await page.locator('input[name=username]').fill(credentials.dashboard_username);
