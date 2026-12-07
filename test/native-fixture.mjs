@@ -2,7 +2,13 @@
 export async function solveCaptcha(page) {
  const trigger=page.getByRole('checkbox',{name:'点击进行人机验证'});
  if(!await trigger.count())return;
- await trigger.click();await page.locator('.clawcap').waitFor();await page.waitForTimeout(2800);
+ let challengeStatus;
+ const observe=response=>{if(new URL(response.url()).pathname==='/captcha/challenge')challengeStatus=response.status();};page.on('response',observe);
+ await trigger.click();
+ try{await page.locator('.clawcap').waitFor({timeout:10000});}
+ catch{throw new Error(`CAPTCHA did not open: HTTP ${challengeStatus}; ${await page.locator('#claw-captcha-root').innerText()}; modal count ${await page.locator('#claw-captcha-modal').count()}`);}
+ finally{page.off('response',observe);}
+ await page.waitForTimeout(2800);
  async function moveTo(x) {
   await page.locator('.clawcap').focus();
   for(let i=0;i<60;i++) {
