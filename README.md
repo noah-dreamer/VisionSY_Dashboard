@@ -1,5 +1,7 @@
 # VisionSY Dashboard
 
+VisionSY 的独立管理组件，与 [VisionSY_Daemon](https://github.com/noah-dreamer/VisionSY_Daemon) 配合使用。项目统一维护一套产品，不再区分 Private 与公开版本。Daemon 负责业务账号、媒体与数据库，Dashboard 负责管理交互。
+
 独立媒体管理界面：[https://visionsy-dashboard.pages.dev](https://visionsy-dashboard.pages.dev)。
 Cloudflare Pages 通过 GitHub 集成跟随本仓库 `main` 自动构建和发布。
 
@@ -43,7 +45,7 @@ npm run build
 npm start
 ```
 
-默认 `http://localhost:8090`，监听可由 `HOST`、`PORT` 调整。也可 `docker compose up -d --build --wait`。
+默认 `http://localhost:8090`，监听可由 `HOST`、`PORT` 调整。生产推荐直接使用现有 Cloudflare Pages，不再提供 Docker 部署入口。
 没有 Pages Functions 的本地静态服务器仍使用原有浏览器本地加密存储，不连接生产 KV。
 本地账号和云端账号各自独立。加密依赖随静态文件提供，无第三方 CDN 或遥测。
 
@@ -88,5 +90,5 @@ PLAYWRIGHT_MODULE=/path/to/playwright-core/index.mjs node test/layout.browser.mj
 ```
 
 Node 测试覆盖本地加密存储、跨设备云端同步、密码轮换、旧会话失效、过期配置拒绝、来源/认证校验和静态服务器。
-浏览器联调使用相邻 `VisionSY_Daemon/deploy/docker/.split-local/credentials.json`，或通过
+浏览器联调默认使用 `~/docker-compose/visionsy-test/credentials.json`，或通过
 `VISIONSY_LAYOUT_CREDENTIALS` 指定绝对路径，不输出凭据。云端账号流程不使用该本地测试凭据。
