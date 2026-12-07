@@ -1,6 +1,7 @@
 /** Real browser + SMTP acceptance. Run only with the isolated local Daemon and Mailpit. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { credentials, unlock } from './browser-fixture.mjs';
 import { solveCaptcha } from './native-fixture.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
@@ -12,6 +13,13 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN |
 const suffix = Date.now(), email = `accept-mail-${suffix}@example.test`, password = 'Local-' + randomUUID();
 const delivered = new Set(), errors = [], posts = [];
 let admin;
+const probeContainer=process.env.VISIONSY_PROBE_CONTAINER;
+if(probeContainer)assert.equal(probeContainer,'visionsy-lan-probe-test-probe-1','Only the owned isolated probe may be stopped');
+const probe=(action)=>{if(probeContainer)execFileSync('docker',[action,probeContainer],{stdio:'pipe',timeout:30000});};
+async function waitForLocalProbe(){
+ for(let i=0;i<50;i++){try{const r=await fetch('http://127.0.0.1:18099/');if(r.status===204)return;}catch{}await new Promise(r=>setTimeout(r,100));}
+ throw new Error('The configured local test probe did not become ready');
+}
 const api = async (path, method = 'GET', data) => admin.evaluate(async ({credentials,path,method,data}) => {
  const { BrowserClient } = await import('/client.js'); const c = new BrowserClient();
  await c.unlock(credentials.dashboard_username,credentials.dashboard_password);
@@ -39,8 +47,10 @@ async function register(page) {
  await page.getByRole('button',{name:'创建账号',exact:true}).click();await page.waitForLoadState('networkidle');
 }
 try {
+ probe('stop');
  admin = await browser.newPage();await admin.goto(credentials.dashboard_url+'/#mail');await unlock(admin);await admin.locator('a.nav-link[href="#mail"]').click();await admin.locator('#mail-form').waitFor();
- const page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.request().method()==='POST')posts.push({path:new URL(r.url()).pathname,status:r.status()});});
+ const page=await browser.newPage();const activationEvents=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{const path=new URL(r.url()).pathname;if(r.request().method()==='POST')posts.push({path,status:r.status()});if(path==='/proof'||path==='/dashboard/recheck-activation')activationEvents.push({path,status:r.status()});});
+ page.on('requestfailed',r=>{const path=new URL(r.url()).pathname;if(path==='/proof')activationEvents.push({path,failure:r.failure()?.errorText});});
  await saveMail({enabled:false});await register(page);
  assert.equal(new URL(page.url()).pathname,'/register');await page.getByText('网站尚未开通邮件发送，请联系管理员后再试。',{exact:true}).waitFor();
  assert.equal((await api('users?q='+email)).data.length,0);assert.equal(await page.locator('[name=password]').inputValue(),'');
@@ -66,6 +76,15 @@ try {
  assert.ok((await api('users?q='+email)).data[0].status!=='pending_email_verification');
  await page.locator('#recheck-btn').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('#recheck-btn').disabled,{}, {timeout:5000});
  console.log('PASS failed resend preserves the previously delivered code; browser verification changes business state and network check finishes');
+ if(probeContainer){
+  assert.equal((await api('users?q='+email)).data[0].status,'pending_activation');
+  await page.getByText(/未能连接内网检测服务/).waitFor();probe('start');await waitForLocalProbe();
+  await page.locator('#recheck-btn').click();
+  try{await page.getByText('账号已激活',{exact:true}).waitFor({timeout:15000});}
+  catch{console.log(JSON.stringify({activationDiagnostic:{events:activationEvents,pageErrors:errors,path:new URL(page.url()).pathname,text:(await page.locator('body').innerText()).split('\n').filter(s=>/内网|激活|检测/.test(s)),state:await page.evaluate(()=>({challengeLength:document.querySelector('meta[name="intranet-challenge"]')?.content.length,proofLength:document.querySelector('#recheck-proof')?.value.length}))}}));throw new Error('Real local probe activation did not finish');}
+  const activated=(await api('users?q='+email)).data[0];assert.equal(activated.status,'active');assert.ok(activated.activated_at);
+  console.log('PASS offline probe keeps account pending; actual probe restart → browser signed proof → backend activation without IP/CIDR');
+ }
  await saveMail();
  const reset=await browser.newPage();await reset.goto(credentials.daemon_url+'/forgot-password');await reset.locator('[name=email]').fill(email);await reset.getByRole('button',{name:'发送重置链接',exact:true}).click();
  await reset.getByText('如果该邮箱已注册，重置链接已发送，请查收。',{exact:true}).waitFor();
@@ -75,6 +94,7 @@ try {
  console.log('PASS password recovery: real SMTP reset link → browser form → login using new password');
  assert.deepEqual(errors,[]);assert.ok(posts.some(p=>p.path==='/email/verify-code'));console.log('PASS real UI requests and zero page errors');
 } finally {
+ probe('start');
  if(admin) {
   for(const user of (await api('users?q='+email).catch(()=>({data:[]}))).data) if(user.email===email) await api('users/'+user.id,'DELETE',{});
   await saveMail().catch(()=>{});
