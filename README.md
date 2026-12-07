@@ -92,3 +92,27 @@ PLAYWRIGHT_MODULE=/path/to/playwright-core/index.mjs node test/layout.browser.mj
 Node 测试覆盖本地加密存储、跨设备云端同步、密码轮换、旧会话失效、过期配置拒绝、来源/认证校验和静态服务器。
 浏览器联调默认使用 `~/docker-compose/visionsy-test/credentials.json`，或通过
 `VISIONSY_LAYOUT_CREDENTIALS` 指定绝对路径，不输出凭据。云端账号流程不使用该本地测试凭据。
+
+完整的[验收矩阵与证据边界](https://github.com/noah-dreamer/VisionSY_Daemon/blob/readiness/20261207/docs/RELEASE-READINESS.md)和[隔离恢复手册](https://github.com/noah-dreamer/VisionSY_Daemon/blob/readiness/20261207/deploy/RESTORE-REHEARSAL.md)记录实际 SMTP、业务邮箱验证/激活、图片/视频/RAW、权限、SMB、重启及备份恢复。测试收件器成功不代表生产 SMTP 已验收。
+
+新增浏览器回归入口：
+
+- `mail.browser.mjs`：本地 Mailpit 真实 SMTP、验证码、重发/错误恢复、密码重置；设置 `VISIONSY_PROBE_CONTAINER` 可覆盖专用固定探测服务停启。邮件码和重置链接只在内存中使用。
+- `media.browser.mjs`、`native-resource.browser.mjs`：真实上传、预览、原件校验、限额、禁用/组权限恢复和原生素材操作。后者明确指定 `VISIONSY_RAW_FIXTURE` 与 `VISIONSY_RAW_NO_PREVIEW_FIXTURE`，只使用公开样本；实际文件移除/扫描/重新上传均限制在专用夹具目录。
+- `storage-outage.browser.mjs`、`smb-recovery.browser.mjs`：可读空底目录、实际本机 CIFS 重挂、任务重试、重建预览/下载。共享必须是专用测试服务，不可指向真实 NAS。重试/忘记任务只选择本轮创建的明确 UUID。
+- `vault.browser.mjs`、`persistence.browser.mjs`：本地密码轮换、多标签锁定、同一浏览器实际重启 Daemon 后的会话/数据及 worker 重启。
+- `recovery.browser.mjs`：显式 `VISIONSY_RECOVERY_DIR`，snapshot/verify；`VISIONSY_RECOVERY_FIXTURES=1` 另覆盖公开 RAW 和合成视频。先按手册准备独立卷及完整备份，不直接对现有服务导入 SQL。
+
+`pages-runtime.browser.mjs` 与原有内存 KV 测试不同：它运行本机 Pages Functions/workerd 和持久化本地 KV，并实际重启运行时。测试副本只包含公开源码、已构建静态文件和独立临时 `.dev.vars`，不得复制生产绑定。其临时账号 JSON 包含 `dashboard_url`、`username`、`password`、`setup_token`，URL 固定为 `http://localhost:8091`。`.dev.vars` 中设置独立 `DASHBOARD_SESSION_SECRET` 和该临时授权码的 `DASHBOARD_SETUP_HASH`。命令示例：
+
+```bash
+VISIONSY_LAYOUT_CREDENTIALS=/absolute/private/restore-18082.credentials.json \
+VISIONSY_PAGES_WORKSPACE=/absolute/private/pages-source-copy \
+VISIONSY_PAGES_STATE=/absolute/private/local-kv \
+VISIONSY_PAGES_CREDENTIALS=/absolute/private/pages-account.json \
+WRANGLER_BIN=/absolute/path/to/wrangler/bin/wrangler.js \
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright-core/index.mjs \
+node test/pages-runtime.browser.mjs
+```
+
+该套件只连接本机恢复实例 `127.0.0.1:18082`；其允许来源需含 `http://localhost:8091`。运行时由测试启动/停止，不会部署到 Cloudflare。它验证本地运行时行为，不证明生产 KV 跨地区一致性。Pages 本地开发方式见 [官方说明](https://developers.cloudflare.com/pages/functions/local-development/)。
