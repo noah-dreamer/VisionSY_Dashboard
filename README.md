@@ -49,6 +49,27 @@ npm start
 没有 Pages Functions 的本地静态服务器仍使用原有浏览器本地加密存储，不连接生产 KV。
 本地账号和云端账号各自独立。加密依赖随静态文件提供，无第三方 CDN 或遥测。
 
+### 本地持久账号
+
+需要在多台设备使用同一个本地控制台时，可启用磁盘存储，复用 Pages 的账号和加密连接协议：
+
+```bash
+HOST=0.0.0.0 PORT=8090 \
+DASHBOARD_DATA_DIR=/absolute/private/dashboard-data \
+DASHBOARD_LOCAL_HTTP=1 npm start
+```
+
+首次启动在数据目录生成 `setup-token.txt`，在页面创建账号时填写该文件中的授权码。
+账号及加密连接保存在该目录，换浏览器、清除网站数据或重启服务后，使用原账号登录即可。
+账号长期保留；登录会话有效期为 12 小时，刷新页面仍需用密码解锁连接。
+原静态模式的浏览器账号与网站数据不会被删除，需将使用的连接添加到新的持久账号。
+
+数据目录必须位于网站和 Git 仓库外，并作为整体备份；不要删除目录后重新初始化。
+其中包含会话密钥和加密连接，一次只运行一个使用该目录的服务进程。
+`DASHBOARD_LOCAL_HTTP=1` 仅用于可信本地 HTTP 环境，使用独立的本地 Cookie；
+未启用时保留 Secure Cookie。此开关不改变 Pages Functions，也不连接生产 KV。
+默认不设置 `DASHBOARD_DATA_DIR` 时，仍是原来的纯静态浏览器存储模式。
+
 ## 连接 daemon
 
 在 daemon 配置面板的实际来源：
