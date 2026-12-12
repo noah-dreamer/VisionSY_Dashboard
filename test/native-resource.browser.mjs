@@ -1,12 +1,12 @@
 /** Native media actions and permission changes, using explicitly supplied public RAW fixtures. */
 import assert from 'node:assert/strict';
-import { readFile, unlink, mkdir } from 'node:fs/promises';
+import { readFile, unlink, mkdir, mkdtemp, rm, copyFile, appendFile } from 'node:fs/promises';
 import { randomUUID, createHash } from 'node:crypto';
 import { join, basename, isAbsolute } from 'node:path';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { credentials, unlock } from './browser-fixture.mjs';
-import { nativeLogin } from './native-fixture.mjs';
+import { nativeLogin, setTags } from './native-fixture.mjs';
 
 assert.equal(new URL(credentials.daemon_url).origin, 'http://127.0.0.1:18080');
 const raw = process.env.VISIONSY_RAW_FIXTURE;
@@ -15,8 +15,8 @@ assert.ok(raw && noPreview, 'Explicit public RAW fixtures with and without an em
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 const suffix = Date.now(), email = `resource-${suffix}@example.test`, password = randomUUID();
-const owned = new Set(), errors = [];
-let panel, native, groupId, userId;
+const owned = new Set(), existing = new Set(), errors = [];
+let panel, native, groupId, userId, fixtureTempDir, rawFixtureHash, noPreviewFixtureHash;
 async function visual(page, name, locator, size) {
   if (!process.env.VISIONSY_VISUAL_EVIDENCE_DIR) return;
   const dir = process.env.VISIONSY_VISUAL_EVIDENCE_DIR; assert.ok(isAbsolute(dir)); await mkdir(dir, { recursive: true, mode: 0o700 });
@@ -55,6 +55,26 @@ async function download(label) {
 }
 try {
   panel = await browser.newPage(); panel.on('pageerror', e => errors.push(e.message)); await panel.goto(credentials.dashboard_url); await unlock(panel);
+  // Private, uniquely marked copies keep this run from colliding with public originals
+  // already indexed elsewhere while leaving the supplied samples untouched.
+  fixtureTempDir = await mkdtemp(join(tmpdir(), 'visionsy-native-resource-'));
+  async function copyWithMarker(file, label) {
+    const dir = join(fixtureTempDir, label); await mkdir(dir, { recursive: true, mode: 0o700 });
+    const target = join(dir, basename(file)); await copyFile(file, target);
+    await appendFile(target, `\nVISIONSY-ACCEPTANCE-${suffix}-${randomUUID()}\n`);
+    return target;
+  }
+  const rawCopy = await copyWithMarker(raw, 'positive');
+  const noPreviewCopy = await copyWithMarker(noPreview, 'no-preview');
+  const rawFixtureBytes = await readFile(rawCopy), noPreviewFixtureBytes = await readFile(noPreviewCopy);
+  rawFixtureHash = createHash('sha256').update(rawFixtureBytes).digest('hex');
+  noPreviewFixtureHash = createHash('sha256').update(noPreviewFixtureBytes).digest('hex');
+  // Preserve pre-existing recovery fixtures, including aliases with identical hashes.
+  for (let number = 1; ; number++) {
+    const result = await api('resources?page=' + number);
+    for (const row of result.data) existing.add(row.id);
+    if (number >= result.last_page) break;
+  }
   const source = (await api('sources')).data.find(s => s.root_path === '/data/visionsy/managed/acceptance-scan'); assert.ok(source);
   const gallery = (await api('galleries?source_id=' + source.id)).data.find(g => g.relative_path === ''); assert.ok(gallery);
   native = await browser.newPage({ acceptDownloads: true, reducedMotion: 'reduce' }); native.on('pageerror', e => errors.push(e.message));
@@ -62,7 +82,7 @@ try {
   let bad;
   execFileSync('docker', ['exec', 'visionsy-split-test-daemon-1', 'supervisorctl', '-c', '/etc/visionsy/supervisord.conf', 'stop', 'application:worker'], { stdio: 'pipe' });
   try {
-    bad = await upload(noPreview, '无内嵌预览验收' + suffix, source, gallery);
+    bad = await upload(noPreviewCopy, '无内嵌预览验收' + suffix, source, gallery);
     await native.getByText('预览正在生成，请稍后刷新。', { exact: true }).waitFor();
     console.log('PASS queued native upload explains pending preview while the owned test worker is stopped');
   } finally {
@@ -73,7 +93,7 @@ try {
   if (!await native.getByText('预览生成失败', { exact: true }).count()) console.log('REPRO failed RAW is presented as unsupported format:', await native.getByText('该类型素材暂无网页预览（.dng）', { exact: true }).isVisible());
   assert.equal(await native.getByText('预览生成失败', { exact: true }).count(), 1, 'Supported media processing failure needs an explicit state');
   await visual(native, 'raw-failure-mobile', native.getByText('预览生成失败', { exact: true }), { width: 390, height: 844 });
-  assert.deepEqual(await download('下载无水印原图'), await readFile(noPreview));
+  assert.deepEqual(await download('下载无水印原图'), noPreviewFixtureBytes);
   console.log('PASS RAW without an embedded JPEG reaches an explained failure state; its original still downloads intact');
   const fixtureRoot = process.env.VISIONSY_NATIVE_FIXTURE_ROOT || join(homedir(), 'docker-compose/visionsy-test/media/acceptance-scan');
   assert.ok(fixtureRoot.endsWith('/media/acceptance-scan')); assert.equal(basename(failed.relative_path), failed.relative_path);
@@ -94,15 +114,15 @@ try {
     assert.ok(done, 'Actual gallery scan must complete after removal');
   }
   assert.equal((await api('resources')).data.find(r => r.id === bad).index_status, 'missing');
-  await upload(noPreview, '丢失后重新上传验收' + suffix, source, gallery);
+  await upload(noPreviewCopy, '丢失后重新上传验收' + suffix, source, gallery);
   console.log('PASS owned original removed on disk → UI scan marks it missing → same bytes reupload through native form succeeds');
-  const id = await upload(raw, 'RAW 预览验收' + suffix, source, gallery);
+  const id = await upload(rawCopy, 'RAW 预览验收' + suffix, source, gallery);
   const ready = await state(id, 'ready'); assert.equal(ready.is_raw, true); await native.reload();
-  await native.locator('img[src$="/preview"]').evaluate(i => i.decode()); assert.deepEqual(await download('下载无水印原图'), await readFile(raw));
+  await native.locator('img[src$="/preview"]').evaluate(i => i.decode()); assert.deepEqual(await download('下载无水印原图'), rawFixtureBytes);
   await visual(native, 'raw-preview-desktop', native.locator('img[src$="/preview"]'), { width: 1440, height: 900 });
   const jpeg = await download('下载带水印压缩图'); assert.equal(jpeg.subarray(0, 2).toString('hex'), 'ffd8');
   console.log('PASS public DNG → real ExifTool extraction and worker derivatives → browser preview, watermarked JPEG and byte-identical RAW download');
-  await native.getByRole('link', { name: '编辑信息', exact: true }).click(); await native.locator('input[name=title]').fill('原生编辑验收' + suffix); await native.locator('textarea[name=description]').fill('独立浏览器元数据检查'); await native.locator('input[name=tags]').fill('原生验收, raw');
+  await native.getByRole('link', { name: '编辑信息', exact: true }).click(); await native.locator('input[name=title]').fill('原生编辑验收' + suffix); await native.locator('textarea[name=description]').fill('独立浏览器元数据检查'); await setTags(native.locator('form').filter({has:native.locator('[name=title]')}),['原生验收','raw']);
   await native.getByRole('button', { name: '保存修改', exact: true }).click(); await native.getByText('素材信息已更新。', { exact: true }).waitFor();
   assert.equal((await api('resources?q=原生编辑验收' + suffix)).data[0].id, id);
   await native.getByRole('button', { name: '归档素材', exact: true }).click(); await native.getByText('素材已归档，普通用户不再可见。', { exact: true }).waitFor();
@@ -126,13 +146,24 @@ try {
   assert.equal((await guest.goto(credentials.daemon_url + '/media/' + id)).status(), 404);
   console.log('PASS native delete confirmation removes the owned RAW and returns to the media library; old URL is 404'); assert.deepEqual(errors, []);
 } finally {
-  if (panel) {
-    if (userId) await api('users/' + userId, 'DELETE', {}); if (groupId) await api('groups/' + groupId, 'DELETE', {});
-    // Registered parent/child sources can index the same synthetic original; clean those fixture aliases too.
-    const hashes = new Set(await Promise.all([raw, noPreview].map(async p => createHash('sha256').update(await readFile(p)).digest('hex'))));
-    const ids = new Set(owned);
-    for (let number = 1; ; number++) { const result = await api('resources?page=' + number); for (const row of result.data) if (hashes.has(row.checksum_sha256)) ids.add(row.id); if (number >= result.last_page) break; }
-    for (const id of ids) await api('resources/' + id, 'DELETE', {});
+  try {
+    if (panel && (owned.size || userId || groupId)) {
+      if (userId) await api('users/' + userId, 'DELETE', {}); if (groupId) await api('groups/' + groupId, 'DELETE', {});
+      // Only IDs owned by this run and aliases created by this run's scans (matched by the
+      // private copies' unique hashes) are removable; pre-existing resources stay untouched.
+      const hashes = new Set([rawFixtureHash, noPreviewFixtureHash].filter(Boolean));
+      const ids = new Set(owned);
+      if (hashes.size) {
+        for (let number = 1; ; number++) {
+          const result = await api('resources?page=' + number);
+          for (const row of result.data) if (!existing.has(row.id) && hashes.has(row.checksum_sha256)) ids.add(row.id);
+          if (number >= result.last_page) break;
+        }
+      }
+      for (const id of ids) await api('resources/' + id, 'DELETE', {});
+    }
+  } finally {
+    if (fixtureTempDir) await rm(fixtureTempDir, { recursive: true, force: true });
+    await browser.close();
   }
-  await browser.close();
 }

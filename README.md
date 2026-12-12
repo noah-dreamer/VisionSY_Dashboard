@@ -8,6 +8,14 @@ Cloudflare Pages 通过 GitHub 集成跟随本仓库 `main` 自动构建和发�
 浏览器直接访问 daemon 的管理 API。Pages Functions 只处理控制台登录和连接配置同步，
 不会连接 daemon、转发媒体或下载数据库备份。界面沿用原有布局。
 
+## 从图库找到素材
+
+在「图库管理」输入名称、说明或部分标签，点「素材」进入该图库。也可以从「媒体素材」按图库名称搜索，用方向键和回车选择。关键词、精确标签、类型、素材状态和预览状态可以同时使用。点击标签按完整名称筛选，只移除一个条件可保留其他条件。刷新或使用浏览器前进、后退时，地址中的筛选与页码会恢复。
+
+编辑图片、视频或图库时，可用回车、逗号或分号添加标签，点单个标签旁的删除按钮移除。每项最多 12 个标签，每个最多 80 个字符。图库标签用于查找图库，不会自动加给其中的照片和视频。封面从当前图库已有缩略图的可用素材中选择，支持清除。
+
+先升级 Daemon，再升级 Dashboard。新版面板检查管理 API 的 `library_ux_v2` 能力。连接到旧版时，图库和素材页会给出升级提示。服务更新后点「重新检查服务版本」即可，其他管理页面仍可访问。
+
 ## 云端账号与 KV
 
 生产 KV：`VisionSY_Dashboard`，绑定名称 `DASHBOARD_KV`。
@@ -48,6 +56,27 @@ npm start
 默认 `http://localhost:8090`，监听可由 `HOST`、`PORT` 调整。生产推荐直接使用现有 Cloudflare Pages，不再提供 Docker 部署入口。
 没有 Pages Functions 的本地静态服务器仍使用原有浏览器本地加密存储，不连接生产 KV。
 本地账号和云端账号各自独立。加密依赖随静态文件提供，无第三方 CDN 或遥测。
+
+### 本地持久账号
+
+需要在多台设备使用同一个本地控制台时，可启用磁盘存储，复用 Pages 的账号和加密连接协议：
+
+```bash
+HOST=0.0.0.0 PORT=8090 \
+DASHBOARD_DATA_DIR=/absolute/private/dashboard-data \
+DASHBOARD_LOCAL_HTTP=1 npm start
+```
+
+首次启动在数据目录生成 `setup-token.txt`，在页面创建账号时填写该文件中的授权码。
+账号及加密连接保存在该目录，换浏览器、清除网站数据或重启服务后，使用原账号登录即可。
+账号长期保留；登录会话有效期为 12 小时，刷新页面仍需用密码解锁连接。
+原静态模式的浏览器账号与网站数据不会被删除，需将使用的连接添加到新的持久账号。
+
+数据目录必须位于网站和 Git 仓库外，并作为整体备份；不要删除目录后重新初始化。
+其中包含会话密钥和加密连接，一次只运行一个使用该目录的服务进程。
+`DASHBOARD_LOCAL_HTTP=1` 仅用于可信本地 HTTP 环境，使用独立的本地 Cookie；
+未启用时保留 Secure Cookie。此开关不改变 Pages Functions，也不连接生产 KV。
+默认不设置 `DASHBOARD_DATA_DIR` 时，仍是原来的纯静态浏览器存储模式。
 
 ## 连接 daemon
 
@@ -95,7 +124,14 @@ Node 测试覆盖本地加密存储、跨设备云端同步、密码轮换、旧
 
 完整的[验收矩阵与证据边界](https://github.com/noah-dreamer/VisionSY_Daemon/blob/readiness/20261207/docs/RELEASE-READINESS.md)和[隔离恢复手册](https://github.com/noah-dreamer/VisionSY_Daemon/blob/readiness/20261207/deploy/RESTORE-REHEARSAL.md)记录实际 SMTP、业务邮箱验证/激活、图片/视频/RAW、权限、SMB、重启及备份恢复。测试收件器成功不代表生产 SMTP 已验收。
 
-新增浏览器回归入口：
+图库回归使用独立自动化实例，长期开给用户的手测实例只运行 `local-account.browser.mjs` 一类的只读检查。先准备带有 `acceptance-scan` 的两个测试源、系统 Chrome、Playwright 和 ffmpeg。
+
+- `library-ux.browser.mjs` 生成图片和 1 秒视频，真实上传并保留本次合成图库。将其输出的图库 ID 传给 `VISIONSY_QUALITY_GALLERY_ID` 再运行 `entity-picker.browser.mjs` 和 `dashboard-tags.browser.mjs`，验证选择封面、离线重试、改名、筛选历史，以及一次点击保存并移除标签。
+- `upload-select.browser.mjs` 通过可见下拉菜单切换存储源，检查图库范围、键盘和窄屏。每个测试源至少需要一个图库。
+- `picker-pagination.browser.mjs` 创建足够的空图库以验证加载下一页，结束后移除本次创建的目录和记录。`page-range.browser.mjs` 验证失效页码和空结果。
+- `stale-response.browser.mjs` 延迟真实的用户列表响应，检查切换到图库后编辑内容是否正确。
+
+其他浏览器回归入口
 
 - `mail.browser.mjs`：本地 Mailpit 真实 SMTP、验证码、重发/错误恢复、密码重置；设置 `VISIONSY_PROBE_CONTAINER` 可覆盖专用固定探测服务停启。邮件码和重置链接只在内存中使用。
 - `media.browser.mjs`、`native-resource.browser.mjs`：真实上传、预览、原件校验、限额、禁用/组权限恢复和原生素材操作。后者明确指定 `VISIONSY_RAW_FIXTURE` 与 `VISIONSY_RAW_NO_PREVIEW_FIXTURE`，只使用公开样本；实际文件移除/扫描/重新上传均限制在专用夹具目录。

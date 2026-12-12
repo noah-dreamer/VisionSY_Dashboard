@@ -27,3 +27,11 @@ export async function solveCaptcha(page) {
 export async function nativeLogin(page,email,password) {
  await page.goto(new URL('/login',page.url()).href);await page.locator('[name=email]').fill(email);await page.locator('[name=password]').fill(password);await solveCaptcha(page);await page.getByRole('button',{name:'登录',exact:true}).click();
 }
+
+/** Enter tags through the visible editor; retain support for unenhanced forms. */
+export async function setTags(root, tags) {
+ const draft=root.locator('.tag-draft');
+ if(!await draft.count())return root.locator('[name=tags]').fill(tags.join(', '));
+ while(await root.locator('.tag-remove').count())await root.locator('.tag-remove').last().click();
+ for(const tag of tags){await draft.fill(tag);await draft.press('Enter');}
+}

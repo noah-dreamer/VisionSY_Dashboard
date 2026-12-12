@@ -27,7 +27,7 @@ try {
   assert.ok(recovered); assert.ok(!(await api('tasks')).failed.some(j => j.uuid === retry));
   const rows = (await api('resources?gallery_id=' + gallery.id)).data; assert.equal(rows.length, 1); assert.equal(rows[0].id, before[0].id); assert.equal(rows[0].index_status, 'active');
   console.log('PASS Tasks retry executes the prior owned SMB outage scan after remount; media identity is preserved without duplicate indexing');
-  await p.locator('a.nav-link[href="#resources"]').click(); await p.locator('[name=gallery_id]').fill(String(gallery.id)); await p.locator('#search-form button').click(); await p.locator(`[data-action=retry][data-id="${rows[0].id}"]`).click();
+  await p.locator('a.nav-link[href="#galleries"]').click(); await p.locator('#search-form [name=q]').fill(gallery.name); await p.locator('#search-form [type=submit]').click(); await p.locator(`[data-action=browse][data-id="${gallery.id}"]`).click(); await p.locator(`[data-action=retry][data-id="${rows[0].id}"]`).click();
   let previewReady = false;
   for (let i = 0; i < 120; i++) { const row = (await api('resources?gallery_id=' + gallery.id)).data.find(r => r.id === rows[0].id); if (row.derivative_status === 'ready' && row.has_preview) { previewReady = true; break; } await p.waitForTimeout(500); }
   assert.ok(previewReady, 'Actual worker must rebuild preview on the writable CIFS fixture');
