@@ -6,7 +6,10 @@ assert.ok(file, 'Select a private local test credentials file explicitly.');
 const c = JSON.parse(readFileSync(file, 'utf8'));
 const url = new URL(c.dashboard_url);
 assert.equal(url.protocol, 'http:');
-assert.ok(['127.0.0.1', 'localhost', '192.168.121.5'].includes(url.hostname));
+const octets=url.hostname.split('.').map(Number);
+const privateHost=url.hostname==='localhost' || (octets.length===4 && octets.every(n=>Number.isInteger(n)&&n>=0&&n<=255)
+  && (octets[0]===127 || octets[0]===10 || (octets[0]===192&&octets[1]===168) || (octets[0]===172&&octets[1]>=16&&octets[1]<=31)));
+assert.ok(privateHost, 'Only an explicitly selected local test server is supported.');
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 async function login(page) {
