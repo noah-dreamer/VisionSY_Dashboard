@@ -23,13 +23,13 @@ async function visual(page, name, locator, size) {
   await page.setViewportSize(size); await locator.scrollIntoViewIfNeeded(); await page.screenshot({ path: join(dir, name + '.png') });
 }
 async function api(path, method = 'GET', data) {
-  return panel.evaluate(async ({ credentials, path, method, data }) => {
+  return panel.evaluate(async ({ path, method, data }) => {
     if (!window.__acceptanceReader) {
       const { BrowserClient } = await import('/client.js');
-      const c = new BrowserClient(); await c.unlock(credentials.dashboard_username, credentials.dashboard_password); window.__acceptanceReader = c;
+      const c = new BrowserClient(); window.__acceptanceReader = c;
     }
     const c = window.__acceptanceReader; return c.remote(c.connections().active_id, path, method, data);
-  }, { credentials, path, method, data });
+  }, { path, method, data });
 }
 async function nav(name) { await panel.locator(`a.nav-link[href="#${name}"]`).click(); await panel.waitForTimeout(250); }
 async function save() { await panel.locator('#edit-form button[type=submit]').click(); await panel.locator('#dialog').waitFor({ state: 'hidden' }); }

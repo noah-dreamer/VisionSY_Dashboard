@@ -16,7 +16,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-c
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 try {
   const p = await browser.newPage(); await p.goto(credentials.dashboard_url); await unlock(p);
-  const api = path => p.evaluate(async ({ credentials, path }) => { if (!window.__acceptanceReader) { const { BrowserClient } = await import('/client.js'); const c = new BrowserClient(); await c.unlock(credentials.dashboard_username, credentials.dashboard_password); window.__acceptanceReader = c; } const c = window.__acceptanceReader; return c.remote(c.connections().active_id, path); }, { credentials, path });
+  const api = path => p.evaluate(async ({ path }) => { if (!window.__acceptanceReader) { const { BrowserClient } = await import('/client.js'); const c = new BrowserClient(); window.__acceptanceReader = c; } const c = window.__acceptanceReader; return c.remote(c.connections().active_id, path); }, { path });
   const source = (await api('sources')).data.find(s => s.root_path === '/data/visionsy/managed/acceptance-smb'); assert.ok(source);
   const gallery = (await api('galleries?source_id=' + source.id)).data.find(g => g.relative_path === ''); assert.ok(gallery);
   const before = (await api('resources?gallery_id=' + gallery.id)).data; assert.equal(before.length, 1);

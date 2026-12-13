@@ -11,7 +11,7 @@ const b=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/
 const suffix=Date.now(),folder='acceptance-extra-'+suffix,name='图库验收'+suffix;
 const hostPath=join(dirname(process.env.VISIONSY_IMAGE_FIXTURE||join(homedir(),'docker-compose/visionsy-test/media/acceptance-scan/indexed.jpg')),folder);
 let p,source,gallery;const errors=[];
-async function api(path,method='GET',data){return p.evaluate(async({credentials,path,method,data})=>{if(!window.__acceptanceReader){const{BrowserClient}=await import('/client.js');const c=new BrowserClient();await c.unlock(credentials.dashboard_username,credentials.dashboard_password);window.__acceptanceReader=c;}const c=window.__acceptanceReader;return c.remote(c.connections().active_id,path,method,data);},{credentials,path,method,data});}
+async function api(path,method='GET',data){return p.evaluate(async({path,method,data})=>{if(!window.__acceptanceReader){const{BrowserClient}=await import('/client.js');const c=new BrowserClient();window.__acceptanceReader=c;}const c=window.__acceptanceReader;return c.remote(c.connections().active_id,path,method,data);},{path,method,data});}
 async function save(){await p.locator('#edit-form button[type=submit]').click();await p.locator('#dialog').waitFor({state:'hidden'});}
 try{
  p=await b.newPage();p.on('pageerror',e=>errors.push(e.message));await p.goto(credentials.dashboard_url);await unlock(p);

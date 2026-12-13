@@ -16,17 +16,15 @@ let p;
 const suffix = Date.now();
 async function api(path) {
   return p.evaluate(
-    async ({ c, path }) => {
+    async ({ path }) => {
       if (!window.__reader) {
         const { BrowserClient } = await import('/client.js');
-        const x = new BrowserClient();
-        await x.unlock(c.dashboard_username, c.dashboard_password);
-        window.__reader = x;
+        window.__reader = new BrowserClient();
       }
       const x = window.__reader;
       return x.remote(x.connections().active_id, path);
     },
-    { c, path },
+    { path },
   );
 }
 async function save() {

@@ -20,11 +20,10 @@ async function waitForLocalProbe(){
  for(let i=0;i<50;i++){try{const r=await fetch('http://127.0.0.1:18099/');if(r.status===204)return;}catch{}await new Promise(r=>setTimeout(r,100));}
  throw new Error('The configured local test probe did not become ready');
 }
-const api = async (path, method = 'GET', data) => admin.evaluate(async ({credentials,path,method,data}) => {
+const api = async (path, method = 'GET', data) => admin.evaluate(async ({path,method,data}) => {
  const { BrowserClient } = await import('/client.js'); const c = new BrowserClient();
- await c.unlock(credentials.dashboard_username,credentials.dashboard_password);
  return c.remote(c.connections().active_id,path,method,data);
-}, {credentials,path,method,data});
+}, {path,method,data});
 async function receive(recipient, subject, exclude = new Set()) {
  for (let i=0;i<40;i++) {
   const box = await (await fetch(new URL('/api/v1/messages',mailbox))).json();

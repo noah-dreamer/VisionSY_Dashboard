@@ -8,7 +8,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright-core');
 const b=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 try{
  const panel=await b.newPage();await panel.goto(credentials.dashboard_url);await unlock(panel);
- const api=async path=>panel.evaluate(async({credentials,path})=>{if(!window.__acceptanceReader){const{BrowserClient}=await import('/client.js');const c=new BrowserClient();await c.unlock(credentials.dashboard_username,credentials.dashboard_password);window.__acceptanceReader=c;}const c=window.__acceptanceReader;return c.remote(c.connections().active_id,path);},{credentials,path});
+ const api=async path=>panel.evaluate(async({path})=>{if(!window.__acceptanceReader){const{BrowserClient}=await import('/client.js');const c=new BrowserClient();window.__acceptanceReader=c;}const c=window.__acceptanceReader;return c.remote(c.connections().active_id,path);},{path});
  const resources=(await api('resources')).data;const image=resources.find(r=>r.original_name==='indexed.jpg');assert.ok(image);
  const sourceIds=(await api('sources')).data.map(s=>s.id).sort();
  const native=await b.newPage({reducedMotion:'reduce'});await native.goto(credentials.daemon_url+'/login');await nativeLogin(native,credentials.daemon_admin_email,credentials.daemon_admin_password);await native.waitForURL('**/dashboard');await native.goto(credentials.daemon_url+'/media/'+image.id);await native.locator('img[src$="/preview"]').evaluate(i=>i.decode());

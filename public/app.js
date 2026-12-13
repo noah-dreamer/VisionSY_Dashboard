@@ -1,5 +1,4 @@
-import { vaultStorageKey } from './client.js';
-import { createClient } from './cloud-client.js';
+import { BrowserClient } from './client.js';
 import { parseHash, serializeHash } from './browse-state.js';
 import { enhanceTagInputs } from './tag-input.js';
 import { createEntityPicker } from './entity-picker.js';
@@ -29,8 +28,8 @@ const paths = {
   download:'M12 3v12 M6 9l6 6 6-6 M5 16v5h14v-5', clock:'M12 8v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0', lock:'M6 10V7a6 6 0 0 1 12 0v3 M4 10h16v12H4z M12 14v4', settings:'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',
 };
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name] || paths.grid}"/></svg>`;
-const menus = [ ['overview','grid','总览'], ['users','users','用户管理'], ['groups','group','用户组与权限'], ['sources','server','媒体目录'], ['galleries','folder','图库管理'], ['resources','image','媒体素材'], ['tasks','activity','后台任务'], ['audit','file','审计日志'], ['backups','database','数据库备份'], ['mail','mail','邮件服务'], ['connections','link','daemon 连接'], ['settings','settings','控制台设置'] ];
-const state = { sidebarCollapsed:readSidebarPreference(), session:null, connections:[], active:null, info:null, online:false, page:'overview', q:'', filters:{}, index:1, rows:[], sources:[], groups:[], ticket:0, galleryCache:new Map(), galleryRequests:new Map(), galleryCacheVersion:0 };
+const menus = [ ['overview','grid','总览'], ['users','users','用户管理'], ['groups','group','用户组与权限'], ['sources','server','媒体目录'], ['galleries','folder','图库管理'], ['resources','image','媒体素材'], ['tasks','activity','后台任务'], ['audit','file','审计日志'], ['backups','database','数据库备份'], ['mail','mail','邮件服务'], ['connections','link','媒体服务连接'], ['settings','settings','控制台设置'] ];
+const state = { sidebarCollapsed:readSidebarPreference(), session:null, connections:[], saved:[], active:null, info:null, online:false, page:'overview', q:'', filters:{}, index:1, rows:[], sources:[], groups:[], ticket:0, galleryCache:new Map(), galleryRequests:new Map(), galleryCacheVersion:0 };
 const labels = { active:'已激活',disabled:'已禁用',pending_activation:'待激活',pending_email_verification:'待验证邮箱', completed:'已完成',pending:'等待处理',running:'处理中',failed:'失败',partial:'部分完成',ready:'已就绪',scanning:'扫描中',processing:'生成中',archived:'已归档',missing:'文件丢失',RUNNING:'运行中',STOPPED:'已停止',EXITED:'已结束',FATAL:'启动失败',STARTING:'启动中',system_admin:'系统管理员',normal_user:'普通用户',propaganda_member:'宣传部成员',wechat_editor_teacher:'官微编辑老师' };
 const mediaTypeLabels = { image:'图片', video:'视频', other:'其他' };
 const resourceStatusLabels = { active:'正常', archived:'已归档' };
@@ -38,9 +37,18 @@ const filterLabels = { tag:'标签',type:'类型',status:'状态',gallery_id:'�
 const fmt = n => Number(n || 0).toLocaleString('zh-CN');
 const date = n => n ? new Date(typeof n === 'number' ? n*1000 : n).toLocaleString('zh-CN', {hour12:false}) : '—';
 const bytes = n => { let value = Number(n || 0), i=0; while(value>=1024 && i<4){ value/=1024;i++; } return `${value.toFixed(i ? 1 : 0)} ${['B','KB','MB','GB','TB'][i]}`; };
+const dateOnly = value => value ? String(value).slice(0,10) : '';
+const durationText = seconds => { const total=Math.round(Number(seconds)); if(!Number.isFinite(total) || total<=0)return ''; const h=Math.floor(total/3600),m=Math.floor((total%3600)/60),s=total%60; return h?`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${m}:${String(s).padStart(2,'0')}`; };
+const resolutionText = item => item?.width && item?.height ? `${item.width}×${item.height}` : '';
 const badge = value => `<span class="badge ${['failed','disabled','FATAL','missing'].includes(value)?'bad':['pending','processing','running','scanning','partial','STARTING'].includes(value)?'warn':['STOPPED','EXITED','archived'].includes(value)?'neutral':''}">${esc(labels[value] || value)}</span>`;
 const btn = (text, action, id='', type='', glyph='') => `<button class="button ${type}" data-action="${action}" data-id="${esc(id)}">${glyph?icon(glyph):''}${esc(text)}</button>`;
 const active = () => state.connections.find(c => c.id === state.active);
+function connectionList(){
+  const byId=new Map();
+  for(const c of state.saved || [])byId.set(c.id,c);
+  for(const c of state.connections)byId.set(c.id,c);
+  return Array.from(byId.values());
+}
 const remote = (path, method='GET', data) => client.remote(state.active, path, method, data);
 // The newer library UI depends on exact tag filtering and name-based gallery
 // lookups. Only the current daemon release advertises that capability.
@@ -50,14 +58,59 @@ function supportsLibraryUx(){
 function toast(message, error=false) { const node=$('#toast');node.textContent=message;node.className=`visible${error?' error':''}`;clearTimeout(toast.timer);toast.timer=setTimeout(()=>node.className='',5000); }
 const api = (path, method='GET', data) => client.api(path, method, data);
 function brand(){return '<img src="/logo.png" alt=""><div><strong>VisionSY<span class="brand-period">.</span></strong><small>MEDIA CONTROL CENTER</small></div>';}
-function showAuth(setup) {
-  $('#app').innerHTML=`<div class="auth-layout"><section class="auth-art"><div class="brand">${brand()}</div><div class="art-orbit" aria-hidden="true"></div><div class="art-title"><div class="eyebrow">ONE PLACE. ALL YOUR MEDIA.</div><h1>让每一份影像，<br>都有序可寻。</h1><p>连接你的媒体服务，在一个清晰的工作空间里，管理用户、图库与后台任务。</p></div><div class="art-foot">VISIONSY DASHBOARD &nbsp; / &nbsp; INDEPENDENT BY DESIGN</div></section><section class="auth-form-wrap"><form class="auth-form" id="auth-form"><div class="eyebrow">${setup?'WELCOME TO YOUR WORKSPACE':'WELCOME BACK'}</div><h1>${setup?'创建控制台管理员':'登录管理控制台'}</h1><p>${client.cloud?(setup?'创建管理员账号后，连接配置可在不同设备登录同步。':'登录控制台并解锁服务端连接配置。'):(setup?'先设置当前浏览器的解锁账号，再添加你的 daemon。':'解锁当前浏览器保存的连接。daemon 离线时仍可管理配置。')}</p><div class="auth-fields"><label class="field">用户名<input name="username" autocomplete="username" required maxlength="80" placeholder="你的管理员用户名"></label><label class="field">${setup?'设置密码':'密码'}<input name="password" type="password" autocomplete="${setup?'new-password':'current-password'}" minlength="10" maxlength="256" required placeholder="至少 10 个字符"></label>${setup && client.cloud?'<label class="field">初始化授权码<input name="setup_token" type="password" autocomplete="off" required placeholder="填写部署管理员提供的授权码"></label>':''}${setup?'<label class="field">确认密码<input name="confirm" type="password" autocomplete="new-password" required placeholder="再次输入密码"></label>':''}</div><div id="auth-error" role="alert"></div><button class="button primary" type="submit">${setup?'创建账号并开始':'登录控制台'} ${icon('arrow')}</button><p class="auth-note">${client.cloud?'账号和加密连接配置保存在服务端。<br>连接密钥仅在浏览器解密，管理请求直接发送到 daemon。':'连接配置加密保存在当前浏览器，清除网站数据后需要重新添加。'}</p></form></section></div>`;
-  $('#auth-form').onsubmit=async event=>{
-    event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;
-    const data=Object.fromEntries(new FormData(event.target));
-    try{if(setup && data.password!==data.confirm)throw new Error('两次密码不一致。');state.session=await api(setup?'/api/setup':'/api/login','POST',data);await start();}
-    catch(error){$('#auth-error').textContent=error.message;$('#auth-error').className='inline-message error';}
-    finally{button.disabled=false;}
+function savedBackends(){
+  const saved=client.savedConnections().data;
+  if(!saved.length)return '';
+  return `<section class="saved-backends" aria-label="已保存的媒体服务"><div class="saved-head"><h2>已保存的媒体服务</h2><span>${saved.length} 个入口</span></div><div class="saved-list">${saved.map(c=>`<article class="saved-backend"><div class="saved-main"><strong>${esc(c.name)}</strong><small class="mono">${esc(c.baseUrl || c.url)}</small></div><div class="saved-actions">${btn('连接','use-saved',c.id,'small primary')}${btn('编辑','edit-saved',c.id,'small')}${btn('忘记','forget-saved-one',c.id,'small danger')}</div></article>`).join('')}</div><button type="button" class="connect-forget" data-action="forget-saved">忘记所有已保存的入口</button></section>`;
+}
+function showConnect(){
+  state.saved=client.savedConnections().data;
+  $('#app').innerHTML=`<div class="auth-layout connect-layout"><section class="auth-art connect-art"><div class="brand">${brand()}</div><div class="art-orbit" aria-hidden="true"></div><div class="art-title"><div class="eyebrow">DIRECT TO YOUR MEDIA SERVICE</div><h1>连接媒体服务，<br>开始管理。</h1><p>浏览器直接连接你的媒体服务。管理操作不会经过第三方服务器，也不需要另外注册账号。</p></div><div class="art-foot">VISIONSY DASHBOARD &nbsp; / &nbsp; DIRECT CONNECTION</div></section><section class="auth-form-wrap connect-panel"><div class="connect-stack"><form class="auth-form connect-form" id="connect-form" novalidate><div class="eyebrow">CONNECT</div><h1>连接媒体服务</h1><p>填写服务地址和管理密钥。连接前会先确认服务是否可用。</p><button type="button" class="connect-reset" id="reset-connect-form" hidden>取消编辑并新建连接</button><div class="auth-fields connect-fields"><label class="field">连接名称（可选）<input name="name" maxlength="80" autocomplete="off" placeholder="例如：本机媒体服务"></label><label class="field">服务地址<input name="url" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="http://127.0.0.1:8000"></label><small class="field-help">例如 http://192.168.1.10:8000。只填写以 http:// 或 https:// 开头的服务地址，不要带后面的路径、问号内容或账号密码。</small><label class="field">管理密钥<input name="token" type="password" autocomplete="off" placeholder="填写媒体服务的管理密钥"></label><label class="check remember-check"><input type="checkbox" name="remember"> 在这台设备上记住这个连接</label><input type="hidden" name="id" value=""></div><p class="storage-warning">勾选“记住”后，地址和管理密钥会以明文保存在这台设备上，关闭浏览器后仍会保留。共用设备请勿勾选；不勾选时只在当前标签页内有效。</p><div id="connect-status" class="connect-status" role="status" aria-live="polite"></div><div class="connect-actions"><button class="button" type="button" id="test-connection">测试连接</button><button class="button primary" type="submit">连接 ${icon('arrow')}</button></div><noscript><p>请启用 JavaScript 后连接媒体服务。</p></noscript></form>${savedBackends()}</div></section></div>`;
+  bindConnectForm();
+}
+function connectFormData(){
+  const form=$('#connect-form'),data=Object.fromEntries(new FormData(form));
+  data.remember=form.elements.remember.checked;
+  if(!data.id)delete data.id;
+  return data;
+}
+function setConnectStatus(message,error=false,ok=false){
+  const node=$('#connect-status');if(!node)return;
+  node.className=`connect-status${error?' error':ok?' ok':''}`;node.textContent=message;
+}
+function connectBusy(busy){
+  for(const button of [$('#test-connection'),$('#connect-form [type=submit]')])if(button)button.disabled=busy;
+}
+function editSavedConnection(id){
+  const form=$('#connect-form'),record=(state.saved || []).find(c=>c.id===id) || state.connections.find(c=>c.id===id);
+  if(!form || !record){toast('未找到要编辑的连接。',true);return;}
+  form.elements.id.value=id;form.elements.name.value=record.name || '';
+  form.elements.url.value=record.baseUrl || record.url || '';form.elements.token.value='';
+  form.elements.token.placeholder='留空保留已保存的密钥（地址未更改时）';
+  form.elements.remember.checked=Boolean(record.remember);
+  form.querySelector('h1').textContent='编辑服务连接';
+  form.querySelector('[type=submit]').innerHTML=`保存并连接 ${icon('arrow')}`;
+  const reset=$('#reset-connect-form');if(reset)reset.hidden=false;
+  setConnectStatus('修改后仍会先确认服务可用，再进入控制台。');
+  form.elements.url.focus();
+}
+function bindConnectForm(){
+  const form=$('#connect-form');if(!form)return;
+  const reset=$('#reset-connect-form');if(reset)reset.onclick=()=>showConnect();
+  form.onsubmit=async event=>{
+    event.preventDefault();connectBusy(true);setConnectStatus('正在验证媒体服务…');
+    try{
+      const result=await client.connect(connectFormData());
+      setConnectStatus(`连接成功 · ${result.info.name} · v${result.info.version} · ${result.info.latency_ms} ms`,false,true);
+      state.session=client.session();await start();
+    }catch(error){setConnectStatus(error.message,true);}
+    finally{connectBusy(false);}
+  };
+  $('#test-connection').onclick=async()=>{
+    connectBusy(true);setConnectStatus('正在验证媒体服务…');
+    try{const info=await client.test(connectFormData());setConnectStatus(`连接成功 · ${info.name} · v${info.version} · ${info.latency_ms} ms`,false,true);}
+    catch(error){setConnectStatus(error.message,true);}
+    finally{connectBusy(false);}
   };
 }
 function readSidebarPreference(){
@@ -89,7 +142,7 @@ function shell(){
   const previousNav=$('.sidebar nav');
   const navScroll={left:previousNav?.scrollLeft || 0};
   const current=menus.find(x=>x[0]===state.page) || menus[0];
-  $('#app').innerHTML=`<div class="layout${state.sidebarCollapsed?' sidebar-collapsed':''}"><aside class="sidebar"><a class="brand" href="#overview" aria-label="VisionSY 总览">${brand()}</a><nav id="dashboard-navigation" aria-label="管理导航">${menus.map(([name,glyph,label],i)=>`${[0,3,6,10].includes(i)?`<div class="nav-label">${{0:'WORKSPACE',3:'MEDIA LIBRARY',6:'OPERATIONS',10:'PREFERENCES'}[i]}</div>`:''}<a class="nav-link ${state.page===name?'active':''}" href="#${name}" aria-label="${label}" title="${label}" ${state.page===name?'aria-current="page"':''}>${icon(glyph)}<span>${label}</span></a>`).join('')}</nav><div class="sidebar-foot"><div class="foot-line"></div><div class="status-line"><span class="dot"></span>独立管理 · 自主连接</div><p>你的影像，井然有序。</p><small>VisionSY Dashboard &nbsp; v0.2.0</small></div></aside><div class="main-wrap"><header class="topbar"><div class="topbar-leading"><button class="icon-btn sidebar-toggle" data-action="toggle-sidebar" aria-controls="dashboard-navigation" aria-expanded="${!state.sidebarCollapsed}" aria-label="${state.sidebarCollapsed?'展开左侧菜单':'收起左侧菜单'}" title="${state.sidebarCollapsed?'展开左侧菜单':'收起左侧菜单'}">${icon(state.sidebarCollapsed?'expand':'collapse')}</button><div class="breadcrumb">工作空间<span>/</span><strong>${current[2]}</strong></div></div><div class="top-actions"><select class="node-select" id="node-select" aria-label="切换 daemon"><option value="">选择 daemon</option>${state.connections.map(c=>`<option value="${c.id}" ${c.id===state.active?'selected':''}>${esc(c.name)}</option>`).join('')}</select><span class="profile"><span class="avatar">${esc((state.session.username || 'A').slice(0,1).toUpperCase())}</span><span>${esc(state.session.username)}</span></span><button class="icon-btn" data-action="logout" title="退出登录" aria-label="退出登录">${icon('logout')}</button></div></header><main class="content" id="main" tabindex="-1"><div id="view"></div><footer class="page-footer"><span>© ${new Date().getFullYear()} VisionSY · 媒体管理控制台</span><span>${icon('shield')} ${client.cloud?'加密连接配置已同步到服务端':'连接凭据加密保存在当前浏览器'}</span></footer></main></div></div>`;
+  $('#app').innerHTML=`<div class="layout${state.sidebarCollapsed?' sidebar-collapsed':''}"><aside class="sidebar"><a class="brand" href="#overview" aria-label="VisionSY 总览">${brand()}</a><nav id="dashboard-navigation" aria-label="管理导航">${menus.map(([name,glyph,label],i)=>`${[0,3,6,10].includes(i)?`<div class="nav-label">${{0:'WORKSPACE',3:'MEDIA LIBRARY',6:'OPERATIONS',10:'PREFERENCES'}[i]}</div>`:''}<a class="nav-link ${state.page===name?'active':''}" href="#${name}" aria-label="${label}" title="${label}" ${state.page===name?'aria-current="page"':''}>${icon(glyph)}<span>${label}</span></a>`).join('')}</nav><div class="sidebar-foot"><div class="foot-line"></div><div class="status-line"><span class="dot"></span>独立管理 · 自主连接</div><p>你的影像，井然有序。</p><small>VisionSY Dashboard &nbsp; v0.2.0</small></div></aside><div class="main-wrap"><header class="topbar"><div class="topbar-leading"><button class="icon-btn sidebar-toggle" data-action="toggle-sidebar" aria-controls="dashboard-navigation" aria-expanded="${!state.sidebarCollapsed}" aria-label="${state.sidebarCollapsed?'展开左侧菜单':'收起左侧菜单'}" title="${state.sidebarCollapsed?'展开左侧菜单':'收起左侧菜单'}">${icon(state.sidebarCollapsed?'expand':'collapse')}</button><div class="breadcrumb">工作空间<span>/</span><strong>${current[2]}</strong></div></div><div class="top-actions"><select class="node-select" id="node-select" aria-label="切换媒体服务"><option value="">选择媒体服务</option>${connectionList().map(c=>`<option value="${c.id}" ${c.id===state.active?'selected':''}>${esc(c.name)}</option>`).join('')}</select><span class="profile"><span class="avatar">${esc((active()?.name || 'M').slice(0,1).toUpperCase())}</span><span>${esc(active()?.name || '媒体服务')}</span></span><button class="icon-btn" data-action="disconnect" title="断开连接" aria-label="断开连接">${icon('logout')}</button></div></header><main class="content" id="main" tabindex="-1"><div id="view"></div><footer class="page-footer"><span>© ${new Date().getFullYear()} VisionSY · 媒体管理控制台</span><span>${icon('shield')} 浏览器直连媒体服务 · 管理操作不经过第三方服务器</span></footer></main></div></div>`;
   const nav=$('.sidebar nav');
   fitSidebar();
   // On small screens the navigation is a horizontal strip; keep its active item visible.
@@ -102,7 +155,13 @@ function shell(){
       else if(link.right>area.right)nav.scrollLeft+=link.right-area.right+4;
     }
   }
-  $('#node-select').onchange=async event=>{if(event.target.value){await api(`/api/connections/${event.target.value}/activate`,'POST',{});state.active=event.target.value;state.info=null;state.online=false;await route(true);}};
+  $('#node-select').onchange=async event=>{
+    const id=event.target.value;if(!id)return;
+    event.target.disabled=true;
+    try{await client.activate(id);await loadConnections();state.info=null;state.online=false;await route(true);}
+    catch(error){toast(error.message,true);event.target.value=state.active || '';}
+    finally{event.target.disabled=false;}
+  };
 }
 function pageHead(title, description, buttons=''){return `<div class="page-head"><div><div class="eyebrow">VISIONSY / ${esc(state.page.toUpperCase())}</div><h1>${title}</h1><p>${description}</p></div><div class="head-buttons">${buttons}</div></div>`;}
 function empty(title, description, action=''){return `<div class="panel empty"><div class="empty-icon">${icon(menus.find(x=>x[0]===state.page)?.[1] || 'folder')}</div><h2>${esc(title)}</h2><p>${esc(description)}</p>${action}</div>`;}
@@ -198,6 +257,62 @@ function loadGalleryEntity(daemon,id){
 function galleryFilterLabel(value){
   const gallery=state.galleryCache.get(galleryCacheKey(state.active,value));
   return gallery?.name || gallery?.relative_path || '名称不可用';
+}
+// Gallery covers are a daemon-rendered collage. Newer daemons send cover_mode
+// plus up to four cover_items with already-signed thumbnail URLs; older
+// releases may only expose the manual selection, which still renders when it
+// carries a thumbnail. Nothing here builds a URL from remote data directly:
+// relative thumbnails are resolved against the active daemon origin only.
+const galleryCoverModeLabels = {
+  manual: {text:'手选', hint:'来源：手选素材', tone:'manual'},
+  auto: {text:'自动', hint:'来源：系统自动生成', tone:'auto'},
+  fallback: {text:'自动代用', hint:'来源：手选素材不可用，当前显示自动代用封面', tone:'fallback'},
+  empty: {text:'暂无封面', hint:'来源：暂无可用封面', tone:'empty'},
+};
+const galleryCoverModeValues = new Set(['manual','auto','fallback','empty']);
+function galleryCoverMode(gallery){
+  const value=String(gallery?.cover_mode ?? '');
+  return galleryCoverModeValues.has(value)?value:'';
+}
+function galleryCoverItemTitle(item){
+  return item?.title || item?.original_name || item?.relative_path || '封面素材';
+}
+function galleryCoverItems(gallery){
+  const source=Array.isArray(gallery?.cover_items)?gallery.cover_items:[];
+  const items=source.map(item=>({
+    id:item?.id,
+    title:galleryCoverItemTitle(item),
+    thumbnail_url:item?.thumbnail_url || item?.temporary_signed_thumbnail_url || '',
+  })).filter(item=>item.id!==undefined && item.id!==null && String(item.id)!=='');
+  if(items.length)return items.slice(0,4);
+  const legacy=gallery?.cover && typeof gallery.cover==='object'?gallery.cover:{};
+  const thumbnail=legacy.thumbnail_url || legacy.temporary_signed_thumbnail_url || gallery?.cover_thumbnail_url || '';
+  if(!thumbnail)return [];
+  return [{id:gallery?.cover_media_resource_id ?? legacy.id,title:galleryCoverItemTitle(legacy),thumbnail_url:thumbnail}].slice(0,4);
+}
+function galleryCoverImageUrl(value){
+  if(!value)return '';
+  try{
+    const base=active()?.baseUrl;
+    const url=base?new URL(String(value),base):new URL(String(value));
+    return ['http:','https:'].includes(url.protocol)?url.href:'';
+  }catch{return '';}
+}
+function galleryCoverSource(mode,hasItems){
+  if(mode==='manual' || mode==='auto' || mode==='fallback')return galleryCoverModeLabels[mode];
+  if(mode==='empty' && !hasItems)return galleryCoverModeLabels.empty;
+  return hasItems?{text:'已设置',hint:'来源：当前图库封面',tone:'unknown'}:galleryCoverModeLabels.empty;
+}
+function galleryCoverMarkup(gallery,options={}){
+  const large=Boolean(options.large),items=galleryCoverItems(gallery),mode=galleryCoverMode(gallery),source=galleryCoverSource(mode,items.length>0);
+  const wrap=`gallery-cover-wrap${large?' gallery-cover-wrap-large':''}`;
+  if(!items.length)return `<div class="${wrap}"><div class="gallery-cover" data-cover-count="0" role="img" aria-label="暂无封面"><span class="gallery-cover-placeholder">${icon('image')}<span>暂无封面</span></span></div></div>`;
+  const tiles=items.map(item=>{
+    const url=galleryCoverImageUrl(item.thumbnail_url),title=item.title || '封面素材';
+    return `<span class="gallery-cover-tile" data-cover-tile title="${esc(title)}"><span class="gallery-cover-placeholder" aria-hidden="true">${icon('image')}</span>${url?`<img src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-gallery-cover-image>`:''}</span>`;
+  }).join('');
+  const sourceMarkup=options.showSource===false?'':`<span class="gallery-cover-source" data-tone="${esc(source.tone)}" title="${esc(source.hint)}">${esc(source.text)}</span>`;
+  return `<div class="${wrap}"><div class="gallery-cover" data-cover-count="${items.length}" role="img" aria-label="${esc(`图库封面：共 ${items.length} 张素材，${source.hint}`)}">${tiles}</div>${sourceMarkup}</div>`;
 }
 // Callbacks are captured against one daemon. Search always goes through the
 // existing remote() client; no URL or fetch target is accepted from data.
@@ -306,7 +421,7 @@ async function pageContent(){
   const current=()=>renderTicket===state.ticket && renderActive===state.active;
   if(state.page==='connections')return connectionsPage();
   if(state.page==='settings')return settingsPage();
-  if(!active())return pageHead('连接你的媒体服务','Dashboard 已准备就绪。添加一个 daemon，开始管理你的媒体库。')+empty('还没有连接 daemon','输入媒体服务所在主机的 IP 或域名、端口和连接密钥。控制台可以独立运行，连接设置随时可修改。',btn('添加 daemon','connect','','primary','plus'));
+  if(!active())return pageHead('连接媒体服务','Dashboard 已准备就绪。连接一个媒体服务后开始管理。')+empty('还没有连接媒体服务','输入服务地址和管理密钥即可开始。连接设置随时可以修改。',btn('返回连接页','disconnect','','primary','link'));
   if(!state.info){
     const info=await api(`/api/connections/${state.active}/test`,'POST',{});
     if(!current())return '';
@@ -345,9 +460,9 @@ async function pageContent(){
     if(!current())return '';
     if(reconcilePage(data,current))return '';
     state.rows=data.data;state.sources=sources.data;
-    const rows=data.data.map(g=>[`<div class="table-label"><div class="folder-icon">${icon('folder')}</div><div><strong>${esc(g.name)}</strong>${g.is_visible?'':' <span class="badge neutral">已隐藏</span>'}<small>${esc(g.relative_path || '根图库')}</small></div></div>${tagList(g.tags)}`,esc(g.storage_source?.name),fmt(g.media_resources_count),`${badge(g.scan_status)}<small>${date(g.last_scanned_at)}</small>`,`<div class="row-actions">${btn('素材','browse',g.id,'small')}${btn('扫描','scan',g.id,'small')}${btn('重建预览','retry',g.id,'small')}${btn('编辑','edit',g.id,'small')}${btn('删除','delete',g.id,'small danger')}</div>`]);
-    const body=!data.data.length&&hasFilters()?empty('没有符合筛选的图库','尝试调整筛选条件，或清除全部筛选后重新浏览。',btn('清除全部筛选','clear-filters','','small')):table(['图库','媒体目录','素材数量','扫描状态','操作'],rows);
-    return pageHead('图库管理','管理自动发现和手动创建的图库，查看扫描结果与素材数量。',btn('创建图库','new','','primary','plus'))+`<section class="panel">${searchBar('搜索图库名称、说明或标签',labeledFilter('标签',`<input name="tag" type="text" aria-label="标签（精确匹配）" placeholder="精确匹配标签" value="${esc(state.filters.tag || '')}">`)+labeledFilter('媒体目录',`<select name="source_id" aria-label="媒体目录筛选"><option value="">所有媒体目录</option>${sources.data.map(s=>`<option value="${s.id}" ${String(state.filters.source_id)===String(s.id)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`))}${activeFilterSummary(data)}${body}${pager(data)}</section>`;
+    const rows=data.data.map(g=>[`<div class="gallery-cover-cell">${galleryCoverMarkup(g)}</div>`,`<div class="table-label"><div class="folder-icon">${icon('folder')}</div><div><strong>${esc(g.name)}</strong>${g.is_visible?'':' <span class="badge neutral">已隐藏</span>'}<small>${esc(g.relative_path || '根图库')}</small></div></div>${tagList(g.tags)}`,esc(g.storage_source?.name),fmt(g.media_resources_count),`${badge(g.scan_status)}<small>${date(g.last_scanned_at)}</small>`,`<div class="row-actions">${btn('管理封面','manage-cover',g.id,'small cover-action','image')}${btn('素材','browse',g.id,'small')}${btn('扫描','scan',g.id,'small')}${btn('重建预览','retry',g.id,'small')}${btn('编辑','edit',g.id,'small')}${btn('删除','delete',g.id,'small danger')}</div>`]);
+    const body=!data.data.length&&hasFilters()?empty('没有符合筛选的图库','尝试调整筛选条件，或清除全部筛选后重新浏览。',btn('清除全部筛选','clear-filters','','small')):table(['封面','图库','媒体目录','素材数量','扫描状态','操作'],rows);
+    return pageHead('图库管理','管理自动发现和手动创建的图库，查看扫描结果、素材数量并直接管理封面。',btn('创建图库','new','','primary','plus'))+`<section class="panel">${searchBar('搜索图库名称、说明或标签',labeledFilter('标签',`<input name="tag" type="text" aria-label="标签（精确匹配）" placeholder="精确匹配标签" value="${esc(state.filters.tag || '')}">`)+labeledFilter('媒体目录',`<select name="source_id" aria-label="媒体目录筛选"><option value="">所有媒体目录</option>${sources.data.map(s=>`<option value="${s.id}" ${String(state.filters.source_id)===String(s.id)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`))}${activeFilterSummary(data)}${body}${pager(data)}</section>`;
   }
   if(state.page==='resources'){
     const galleryLookup=state.filters.gallery_id?loadGalleryEntity(state.active,state.filters.gallery_id):null;
@@ -360,9 +475,13 @@ async function pageContent(){
     const cards=data.data.map(m=>{
       const tags=tagList(m.tags);
       const gallery=m.gallery?.name || m.gallery?.relative_path || '未归属图库';
-      return `<article class="media-card"><div class="media-image">${m.thumbnail_url?`<img src="${esc(safeUrl(m.thumbnail_url))}" alt="${esc(m.title || m.original_name)}" loading="lazy" referrerpolicy="no-referrer">`:icon('image')}</div><div class="media-body"><h3 title="${esc(m.title || m.original_name)}">${esc(m.title || m.original_name)}</h3><div class="media-meta">${mediaTypeBadge(m.type)}<span class="gallery-identity">${icon('folder')}图库：${esc(gallery)}</span></div><small>${bytes(m.size_bytes)}</small>${tags?`<div class="media-tags">${tags}</div>`:''}<div class="media-statuses">${badge(m.derivative_status || 'pending')} ${m.status==='archived'?badge('archived'):''}</div><div class="row-actions">${btn('编辑','edit',m.id,'small')}${btn('重建预览','retry',m.id,'small')}${btn('删除','delete',m.id,'small danger')}</div></div></article>`;
+      const effectiveDate=dateOnly(m.shot_date || m.taken_at);
+      // 选片公开信息；不展示 EXIF / 系统路径等原始元数据。
+      const publicMeta=[m.credit?`署名：${esc(m.credit)}`:'',m.venue?`地点：${esc(m.venue)}`:'',effectiveDate?`日期：${esc(effectiveDate)}`:''].filter(Boolean).join(' · ');
+      const videoMeta=m.type==='video'?[durationText(m.duration_seconds),resolutionText(m)].filter(Boolean).join(' · '):'';
+      return `<article class="media-card"><div class="media-image">${m.thumbnail_url?`<img src="${esc(safeUrl(m.thumbnail_url))}" alt="${esc(m.title || m.original_name)}" loading="lazy" referrerpolicy="no-referrer">`:icon('image')}</div><div class="media-body"><h3 title="${esc(m.title || m.original_name)}">${esc(m.title || m.original_name)}</h3><div class="media-meta">${mediaTypeBadge(m.type)}<span class="gallery-identity">${icon('folder')}图库：${esc(gallery)}</span></div>${publicMeta?`<div class="media-meta">${publicMeta}</div>`:''}<small>${bytes(m.size_bytes)}${videoMeta?` · ${videoMeta}`:''}</small>${tags?`<div class="media-tags">${tags}</div>`:''}<div class="media-statuses">${badge(m.derivative_status || 'pending')} ${m.status==='archived'?badge('archived'):''}</div><div class="row-actions">${btn('编辑','edit',m.id,'small')}${btn('重建预览','retry',m.id,'small')}${btn('删除','delete',m.id,'small danger')}</div></div></article>`;
     }).join('');
-    const toolbar=searchBar('搜索标题、文件名或标签',labeledFilter('标签',`<input name="tag" type="text" aria-label="精确标签" placeholder="精确匹配标签" value="${esc(state.filters.tag || '')}">`)+labeledFilter('类型',`<select name="type" aria-label="素材类型"><option value="">所有类型</option>${['image','video','other'].map(t=>`<option value="${t}" ${state.filters.type===t?'selected':''}>${mediaTypeLabels[t]}</option>`).join('')}</select>`)+labeledFilter('素材状态',`<select name="status" aria-label="素材状态"><option value="">所有状态</option>${['active','archived'].map(s=>`<option value="${s}" ${state.filters.status===s?'selected':''}>${resourceStatusLabels[s]}</option>`).join('')}</select>`)+entityFilterField('图库',{name:'gallery_id',value:state.filters.gallery_id || '',entity:'gallery',placeholder:'搜索图库名称',clearLabel:'清除图库筛选',listLabel:'图库筛选搜索结果'})+labeledFilter('预览',`<select name="derivative_status" aria-label="预览状态"><option value="">所有预览状态</option>${['ready','pending','failed','partial'].map(s=>`<option value="${s}" ${state.filters.derivative_status===s?'selected':''}>${labels[s]}</option>`).join('')}</select>`));
+    const toolbar=searchBar('搜索标题、文件名、署名、地点、日期或标签',labeledFilter('标签',`<input name="tag" type="text" aria-label="精确标签" placeholder="精确匹配标签" value="${esc(state.filters.tag || '')}">`)+labeledFilter('类型',`<select name="type" aria-label="素材类型"><option value="">所有类型</option>${['image','video','other'].map(t=>`<option value="${t}" ${state.filters.type===t?'selected':''}>${mediaTypeLabels[t]}</option>`).join('')}</select>`)+labeledFilter('素材状态',`<select name="status" aria-label="素材状态"><option value="">所有状态</option>${['active','archived'].map(s=>`<option value="${s}" ${state.filters.status===s?'selected':''}>${resourceStatusLabels[s]}</option>`).join('')}</select>`)+entityFilterField('图库',{name:'gallery_id',value:state.filters.gallery_id || '',entity:'gallery',placeholder:'搜索图库名称',clearLabel:'清除图库筛选',listLabel:'图库筛选搜索结果'})+labeledFilter('预览',`<select name="derivative_status" aria-label="预览状态"><option value="">所有预览状态</option>${['ready','pending','failed','partial'].map(s=>`<option value="${s}" ${state.filters.derivative_status===s?'selected':''}>${labels[s]}</option>`).join('')}</select>`));
     const body=!data.data.length&&hasFilters()?empty('没有符合筛选的素材','尝试调整筛选条件，或清除全部筛选后重新浏览。',btn('清除全部筛选','clear-filters','','small')):`<section class="media-grid">${cards}</section>${!data.data.length?empty('暂无素材','选择其他筛选条件，或前往媒体目录发起扫描。'):''}`;
     return pageHead('媒体素材','浏览与管理素材索引；缩略图直接从 daemon 加载。',btn('打开媒体网站','open-site','','','external'))+`<section class="panel picker-panel">${toolbar}${activeFilterSummary(data)}</section><br>${body}${pager(data)}`;
   }
@@ -419,9 +538,13 @@ function bindMail(){
 }
 function safeUrl(value){try{const url=new URL(value);return ['http:','https:'].includes(url.protocol)?url.href:'#';}catch{return '#';}}
 function connectionsPage(){
-  return pageHead('daemon 连接','管理独立媒体服务的连接地址与凭据，同机或异机使用相同流程。',btn('添加 daemon','connect','','primary','plus'))+`<div class="info-card">${icon('link')}<div>你的浏览器直接连接 daemon，Dashboard 只提供界面文件。<br>填写管理员电脑可访问的地址，并在 daemon 上允许当前面板来源；127.0.0.1 指向管理员电脑。</div></div><section class="connection-grid">${state.connections.map(c=>`<article class="connection-card ${c.id===state.active?'selected':''}"><div class="connection-top">${icon('server')}${c.id===state.active?'<span class="badge">当前工作空间</span>':'<span class="badge neutral">已保存</span>'}</div><h2>${esc(c.name)}</h2><div class="mono">${esc(c.baseUrl)}</div><p class="help">${esc(c.protocol.toUpperCase())} · 管理 API v1</p><div class="row-actions">${c.id!==state.active?btn('切换连接','activate',c.id,'small primary'):''}${btn('测试连接','test-connection',c.id,'small')}${btn('编辑','edit-connection',c.id,'small')}${btn('移除','delete-connection',c.id,'small danger')}</div></article>`).join('')}<button class="add-connection" data-action="connect">${icon('plus')}<strong>添加一个 daemon</strong><span class="help">输入地址与连接密钥即可连接</span></button></section>`;
+  const records=connectionList();
+  return pageHead('媒体服务连接','浏览器直接连接媒体服务，可在多个已保存的服务之间切换。',btn('添加服务','connect','','primary','plus')+btn('忘记已保存','forget-saved','','','trash'))+`<div class="info-card">${icon('link')}<div>管理操作由浏览器直接发送到媒体服务，不经过其他服务器。<br>连接默认只在本次浏览时有效；选择“记住”后会以明文保存在这台设备上。共用设备请勿记住。</div></div><section class="connection-grid">${records.map(c=>`<article class="connection-card ${c.id===state.active?'selected':''}"><div class="connection-top">${icon('server')}${c.id===state.active?'<span class="badge">当前连接</span>':c.remember?'<span class="badge neutral">已记住</span>':'<span class="badge neutral">本次浏览</span>'}</div><h2>${esc(c.name)}</h2><div class="mono">${esc(c.baseUrl || c.url)}</div><p class="help">${esc(String(c.protocol || '').toUpperCase())} 连接</p><div class="row-actions">${c.id!==state.active?btn('切换连接','activate',c.id,'small primary'):btn('断开连接','disconnect','','small danger')}${btn('测试连接','test-connection',c.id,'small')}${btn('编辑','edit-connection',c.id,'small')}${btn('移除','delete-connection',c.id,'small danger')}</div></article>`).join('')}<button class="add-connection" data-action="connect">${icon('plus')}<strong>添加一个媒体服务</strong><span class="help">输入服务地址与管理密钥即可连接</span></button></section>`;
 }
-function settingsPage(){return pageHead('控制台设置','修改控制台登录及连接解锁密码，不会修改媒体网站账号。')+`<section class="panel settings-panel"><header class="panel-head"><h2>修改控制台登录密码</h2><span class="badge neutral">${esc(state.session.username)}</span></header><form id="password-form" class="panel-body"><div class="auth-fields"><label class="field">当前密码<input name="current_password" type="password" autocomplete="current-password" required></label><label class="field">新密码<input name="password" type="password" autocomplete="new-password" minlength="10" maxlength="256" required></label><label class="field">确认新密码<input name="confirm" type="password" autocomplete="new-password" required></label></div><div class="form-actions"><button class="button primary">保存新密码</button></div><p class="help">连接配置使用此密码加密。请妥善保存密码，密码丢失后无法解密已有连接。</p></form></section>`;}
+function settingsPage(){
+  const saved=client.savedConnections().data,current=client.connections().data;
+  return pageHead('控制台设置','查看连接如何保存。控制台本身不需要账号或密码。')+`<div class="info-card">${icon('shield')}<div>这里不需要另外注册账号，管理操作由浏览器直接发送到媒体服务。管理密钥只保存在浏览器里：默认刷新页面后仍可使用，关闭标签页后失效；勾选“记住”后关闭浏览器也会保留，但会以明文保存在本机。共用设备请勿记住。</div></div><section class="panel settings-panel"><header class="panel-head"><h2>连接保存方式</h2><span class="badge neutral">${saved.length?`已记住 ${saved.length} 个`:'仅本次浏览'}</span></header><div class="panel-body"><dl class="storage-summary"><div><dt>当前连接</dt><dd>${esc(active()?.name || '未连接')}</dd></div><div><dt>本次浏览</dt><dd>${current.length} 个服务</dd></div><div><dt>本机记住</dt><dd>${saved.length} 个服务</dd></div></dl><p class="help">“断开连接”只会清除当前标签页的连接，不会影响媒体服务本身。已记住的入口可以随时重新连接；忘记入口会同时删除本机保存的地址和密钥。</p><div class="form-actions">${active()?btn('断开当前连接','disconnect','','danger'):''}${btn('忘记已保存的连接','forget-saved','','')} <a class="button" href="#connections">管理连接</a></div></div></section>`;
+}
 function field(f, value){
   const required=f.required?'required':'';const full=f.full?' full':'';
   if(f.type==='tags'){
@@ -454,12 +577,12 @@ function modal(title, description, fields, values, submit, extra=''){
 }
 function formMessage(text,error=false){const node=$('#form-message');if(node){node.className=`inline-message${error?' error':''}`;node.textContent=text;}}
 async function connectDialog(id){
-  const record=state.connections.find(c=>c.id===id);
-  const fields=[{name:'name',label:'连接名称',required:true,full:true,max:80,placeholder:'例如：校园媒体服务器'},{name:'host',label:'daemon IP 或域名',required:true,full:true,placeholder:'192.168.110.5',help:'填写管理员电脑可访问的地址，127.0.0.1 指向管理员电脑。'},{name:'protocol',label:'通信协议',options:[['http','HTTP'],['https','HTTPS']]},{name:'port',label:'端口',required:true,default:8000},{name:'token',label:record?'连接密钥（留空保留当前密钥）':'daemon 连接密钥',type:'password',full:true,required:!record,help:'填写 daemon 的连接密钥。保存后不会回显。'}];
-  modal(record?'编辑 daemon 连接':'连接你的 daemon','输入地址和管理密钥。你可以先测试连接，再保存；daemon 离线时也能修改配置。',fields,record || {},async data=>{
+  const record=connectionList().find(c=>c.id===id);
+  const fields=[{name:'name',label:'连接名称（可选）',full:true,max:80,placeholder:'例如：校园媒体服务器'},{name:'url',label:'服务地址',required:true,type:'url',full:true,placeholder:'http://192.168.110.5:8000',help:'例如 http://192.168.110.5:8000。只填写以 http:// 或 https:// 开头的服务地址，不要带路径、问号内容或账号密码。'},{name:'token',label:record?'管理密钥（留空保留当前密钥）':'管理密钥',type:'password',full:true,required:!record,help:'地址没有改变时可以留空；地址一旦修改，必须重新填写密钥。保存后不会显示。'},{name:'remember',label:'在这台设备上记住（密钥以明文保存）',type:'check',full:true}];
+  modal(record?'编辑媒体服务连接':'连接媒体服务','填写服务地址和管理密钥，可先测试，确认服务可用后再保存并进入。共用设备请勿勾选“记住”。',fields,record ? {...record,remember:Boolean(record.remember)} : {remember:false},async data=>{
     await api('/api/connections','POST',{...data,id:record?.id});await loadConnections();state.info=null;state.online=false;toast('连接配置已保存。');await route(true);
   },'<button type="button" class="button" id="probe">测试连接</button>');
-  $('#probe').onclick=async event=>{const button=event.currentTarget;button.disabled=true;try{const data=Object.fromEntries(new FormData($('#edit-form')));const info=await api('/api/connections/test','POST',{...data,id:record?.id});formMessage(`连接成功 · ${info.name} · v${info.version} · ${info.latency_ms} ms · ${info.administrator.email}`);}catch(error){formMessage(error.message,true);}finally{button.disabled=false;}};
+  $('#probe').onclick=async event=>{const button=event.currentTarget;button.disabled=true;try{const data=Object.fromEntries(new FormData($('#edit-form')));const info=await api('/api/connections/test','POST',{...data,id:record?.id});formMessage(`连接成功 · ${info.name} · v${info.version} · ${info.latency_ms} ms`);}catch(error){formMessage(error.message,true);}finally{button.disabled=false;}};
 }
 async function editEntity(id){
   const kind=state.page;const row=state.rows.find(r=>String(r.id)===String(id));let fields=[],values=row || {};
@@ -474,7 +597,10 @@ async function editEntity(id){
     fields=[...(!row?[{name:'storage_source_id',label:'媒体目录',required:true,full:true,options:state.sources.filter(s=>!s.is_read_only).map(s=>[s.id,s.name])},{name:'folder_name',label:'目录名称',required:true,full:true,max:255,help:'在媒体目录下创建新文件夹，不支持 preview、_visionsy 等保留名称。'}]:[]),{name:'name',label:'图库显示名称',required:true,full:true,max:255},{name:'description',label:'说明',type:'textarea',full:true},{name:'tags',label:'标签',type:'tags',full:true},{name:'event_started_at',label:'活动开始日期',type:'date'},{name:'event_ended_at',label:'活动结束日期',type:'date'},...(row?[{name:'cover_media_resource_id',label:'封面素材',type:'entity',entity:'cover',galleryId:row.id,emptyLabel:'不设置封面',full:true,placeholder:'搜索当前图库中的素材',help:'仅可选用当前图库中状态正常且已有预览的素材；留空表示不设置封面。'}]:[]),{name:'is_visible',label:'向普通用户展示图库',type:'check',default:true,full:true}];
     for(const name of ['event_started_at','event_ended_at'])if(values[name])values[name]=values[name].slice(0,10);
   }
-  if(kind==='resources')fields=[{name:'title',label:'标题',required:true,full:true,max:120},{name:'description',label:'说明',type:'textarea',full:true},{name:'tags',label:'标签',type:'tags',full:true},{name:'status',label:'素材状态',options:[['active','正常'],['archived','已归档']]}];
+  if(kind==='resources'){
+    values={...values,shot_date:dateOnly(values.shot_date)};
+    fields=[{name:'title',label:'标题',required:true,full:true,max:120},{name:'credit',label:'署名',max:60,placeholder:'实际拍摄者，例如：摄影社 李明',help:'上传账号不一定是摄影师，请填写实际拍摄者。'},{name:'venue',label:'活动地点',max:80,placeholder:'例如：东操场',help:'请填写活动或拍摄地点，勿填写私人住址。'},{name:'shot_date',label:'校正拍摄日期',type:'date',help:'留空则使用文件中的拍摄时间。'},{name:'description',label:'说明',type:'textarea',full:true},{name:'tags',label:'标签',type:'tags',full:true},{name:'status',label:'素材状态',options:[['active','正常'],['archived','已归档']]}];
+  }
   const title={users:'用户',groups:'用户组',sources:'媒体目录',galleries:'图库',resources:'素材'}[kind];
   modal(`${row?'编辑':'创建'}${title}`,'修改将由当前连接的 daemon 校验并执行。',fields,values,async data=>{
     const daemon=state.active;
@@ -483,11 +609,83 @@ async function editEntity(id){
     toast(`${title}已保存。`);await route();
   });
 }
+function coverFormMessage(text,error=false){const node=$('#cover-message');if(node){node.className=`inline-message${error?' error':''}`;node.textContent=text;}}
+// The latest gallery record is read immediately before every cover write, and
+// only the two fields the daemon documents for this action are sent. That keeps
+// a long-open cover dialog from overwriting concurrently edited metadata.
+async function saveGalleryCover(daemon,galleryId,coverId){
+  const latest=(await client.remote(daemon,`galleries/${encodeURIComponent(galleryId)}`,'GET'))?.data;
+  if(!latest)throw new Error('无法读取图库最新信息，请关闭后重试。');
+  const name=latest.name;
+  if(name===undefined || name===null || String(name).trim()==='')throw new Error('图库当前名称为空，无法保存封面。');
+  return client.remote(daemon,`galleries/${encodeURIComponent(galleryId)}`,'PUT',{name,cover_media_resource_id:coverId===null?null:String(coverId)});
+}
+function galleryCoverDialog(gallery,context={}){
+  const dialog=$('#dialog'),daemon=context.daemon || state.active,galleryId=gallery?.id;
+  const name=gallery?.name || gallery?.relative_path || '未命名图库';
+  const mode=galleryCoverMode(gallery),items=galleryCoverItems(gallery);
+  const currentManualId=(()=>{
+    if(mode==='auto' || mode==='empty' || mode==='fallback')return '';
+    const value=gallery?.cover_media_resource_id;
+    if(value!==undefined && value!==null && String(value)!=='')return String(value);
+    if(mode==='manual' && items.length===1 && items[0].id!==undefined)return String(items[0].id);
+    return '';
+  })();
+  const pickerId=nextEntityPickerId();
+  const note=mode==='fallback'?'当前手选封面已不可用，系统正在显示自动代用封面。请重新选择素材，或恢复自动封面。':mode==='auto'?'当前封面由系统自动生成；选择素材并保存后会切换为手选封面。':mode==='empty'?'当前图库还没有可用封面。你可以选择一个手选素材，或继续使用自动模式。':'';
+  dialog.dataset.cover='1';
+  dialog.innerHTML=`<header class="dialog-head"><div><div class="eyebrow">GALLERY COVER</div><h2 id="dialog-title">管理封面</h2></div><button class="icon-btn" data-action="close" type="button" aria-label="关闭">${icon('close')}</button></header><form class="dialog-body" id="cover-form"><p class="dialog-subtitle">为「${esc(name)}」查看当前封面、搜索并预览本图库可用的照片或视频海报，或一键恢复自动封面。</p><section class="cover-dialog-section"><h3>当前封面</h3><div class="cover-dialog-current">${galleryCoverMarkup(gallery,{large:true})}</div>${note?`<div class="cover-dialog-note">${esc(note)}</div>`:''}</section><section class="cover-dialog-section"><h3>选择手选封面</h3><label class="cover-dialog-label" for="${esc(pickerId)}">封面素材</label>${entityPickerMarkup({id:pickerId,name:'cover_media_resource_id',value:currentManualId,entity:'cover',galleryId,placeholder:'搜索本图库中的照片或视频海报',clearLabel:'清除封面素材',listLabel:'封面素材搜索结果',emptyLabel:''})}<p class="help">仅可选用当前图库中状态正常、文件未丢失且已有缩略图的素材；视频使用海报预览。已归档、文件丢失或没有预览的素材不会入选。</p></section><div id="cover-message" role="status"></div><div class="form-actions cover-dialog-actions"><button type="button" class="button" id="cover-auto" title="使用系统自动生成的封面">${icon('refresh')}恢复自动封面</button><button type="button" class="button" data-action="close">取消</button><button type="submit" class="button primary">保存手选封面</button></div></form>`;
+  dialog.addEventListener('close',()=>{delete dialog.dataset.cover;},{once:true});
+  mountEntityPickers(dialog);
+  const form=$('#cover-form'),submitButton=form.querySelector('[type=submit]'),autoButton=$('#cover-auto');
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const unmatched=form.querySelector('[data-entity-picker] [role="combobox"][aria-invalid="true"]');
+    if(unmatched){unmatched.reportValidity();return;}
+    const hidden=form.querySelector('[name=cover_media_resource_id]');
+    const value=String(hidden?.value || '').trim();
+    if(!value){coverFormMessage('请从搜索结果中选择一张素材，或使用“恢复自动封面”。',true);return;}
+    const notice=form.querySelector('[data-picker-notice]'),noticeText=notice?.textContent || '';
+    if(notice && !notice.hidden && notice.dataset.tone==='warn' && (noticeText.includes('当前选择不可用') || noticeText.includes('当前选择已不存在或不可用'))){coverFormMessage('当前手选素材已不可用，请重新选择或恢复自动封面。',true);return;}
+    submitButton.disabled=true;autoButton.disabled=true;
+    coverFormMessage('正在保存手选封面…');
+    try{
+      const result=await saveGalleryCover(daemon,galleryId,value);
+      if(result?.data)rememberSavedGallery(daemon,result.data,galleryId);
+      toast('手选封面已保存。');dialog.close();await route();
+    }catch(error){coverFormMessage(error.message,true);}
+    finally{submitButton.disabled=false;autoButton.disabled=false;}
+  };
+  autoButton.onclick=async()=>{
+    submitButton.disabled=true;autoButton.disabled=true;
+    coverFormMessage('正在恢复自动封面…');
+    try{
+      const result=await saveGalleryCover(daemon,galleryId,null);
+      if(result?.data)rememberSavedGallery(daemon,result.data,galleryId);
+      toast('已恢复自动封面。');dialog.close();await route();
+    }catch(error){coverFormMessage(error.message,true);}
+    finally{submitButton.disabled=false;autoButton.disabled=false;}
+  };
+  if(!dialog.open)dialog.showModal();
+}
+async function manageGalleryCover(id){
+  const row=state.rows.find(item=>String(item.id)===String(id));
+  if(!row)throw new Error('未找到图库记录，请刷新后重试。');
+  const daemon=state.active;
+  let gallery=row;
+  try{
+    const result=await client.remote(daemon,`galleries/${encodeURIComponent(id)}`,'GET');
+    if(result?.data)gallery={...row,...result.data};
+  }catch{}
+  if(daemon!==state.active)throw new Error('当前 daemon 已切换，请重新打开封面管理。');
+  if(state.page!=='galleries')return;
+  galleryCoverDialog(gallery,{daemon,fallback:row});
+}
 function confirmAction(title, description, action){
   modal(title,description,[],{},async()=>{await action();await route();});const button=$('#edit-form [type=submit]');button.textContent='确认';button.className='button danger';
 }
 async function route(rebuild=false,poll=false){
-  if(!state.session?.authenticated)return;
+  if(!state.session?.authenticated){if(!$('#connect-form'))showConnect();return;}
   if(location.hash.slice(1).split('?')[0]==='keys'){location.replace('#connections');return;}
   const parsed=parseHash(location.hash),canonical=serializeHash(parsed.page,parsed.filters);
   if(location.hash && location.hash!==canonical)history.replaceState(null,'',canonical);
@@ -500,26 +698,27 @@ async function route(rebuild=false,poll=false){
   try{
     const content=await pageContent();if(ticket!==state.ticket)return;
     $('#view').innerHTML=content;bindSearch();mountEntityPickers($('#view'));if(state.page==='mail')bindMail();
-    if(state.page==='settings')$('#password-form').onsubmit=async event=>{event.preventDefault();const data=Object.fromEntries(new FormData(event.target));try{if(data.password!==data.confirm)throw new Error('两次新密码不一致。');const result=await api('/api/password','PUT',data);state.session.csrf=result.csrf;event.target.reset();toast(result.message);}catch(error){toast(error.message,true);}};
   }catch(error){
     if(ticket!==state.ticket)return;state.info=null;state.online=false;
     $('#view').innerHTML=pageHead('暂时无法读取 daemon','控制台仍然可用，你可以检查连接或切换到其他媒体服务。')+`<div class="error-panel"><h2>连接或请求未完成</h2><p>${esc(error.message)}</p><div class="head-buttons">${btn('重新连接','refresh','','primary','refresh')}${btn('编辑连接','edit-connection',state.active,'','edit')}<a class="button" href="#connections">管理连接</a></div></div>`;
   }
 }
-async function loadConnections(){const data=await api('/api/connections');state.connections=data.data;state.active=data.active_id;}
-async function start(){await loadConnections();await route(true);}
-async function initialize(){
+function loadConnections(){
+  const data=client.connections();
+  state.connections=data.data;state.saved=client.savedConnections().data;state.active=data.active_id;state.session=client.session();
+}
+async function start(){
+  loadConnections();
+  if(!state.session?.authenticated){showConnect();return;}
+  await route(true);
+}
+function initialize(){
   try{
-    if(!client){client=await createClient();state.session=client.session();}
-    else state.session=await api('/api/session');
-    if(state.session.authenticated)await start();else showAuth(state.session.setup_required);
+    if(!client)client=new BrowserClient();
+    state.session=client.session();
+    if(state.session.authenticated)start();else showConnect();
   }catch(error){
-    const status=$('#startup-status'),button=$('#startup-button');
-    if(status && button){
-      status.textContent=error.name==='TimeoutError'?'连接超时，请检查网络后重试。':error.message;
-      button.disabled=false;button.textContent='重新连接';
-      button.onclick=()=>{button.disabled=true;button.textContent='正在连接…';status.textContent='正在读取登录状态…';initialize();};
-    }else{showAuth(false);$('#auth-error').textContent=error.message;$('#auth-error').className='inline-message error';}
+    $('#app').innerHTML=`<div class="initial"><h1>无法打开控制台</h1><p>${esc(error.message)}</p></div>`;
   }
 }
 document.addEventListener('click',async event=>{
@@ -528,7 +727,19 @@ document.addEventListener('click',async event=>{
   try{
     if(action==='toggle-sidebar')return toggleSidebar(button);
     if(action==='close')return $('#dialog').close();
-    if(action==='logout'){await api('/api/logout','POST',{});state.info=null;state.connections=[];state.active=null;state.ticket++;$('#dialog').close();return initialize();}
+    if(action==='logout' || action==='disconnect'){
+      client.disconnect();state.session=client.session();state.info=null;state.connections=[];state.active=null;state.saved=client.savedConnections().data;state.ticket++;
+      if($('#dialog').open)$('#dialog').close();
+      return showConnect();
+    }
+    if(action==='use-saved'){const result=await client.useSaved(id);state.session=client.session();toast(`已连接到 ${result.info.name}。`);return start();}
+    if(action==='edit-saved')return editSavedConnection(id);
+    if(action==='forget-saved-one'){client.deleteSaved(id);state.saved=client.savedConnections().data;if(state.session?.authenticated){loadConnections();return route(true);}return showConnect();}
+    if(action==='forget-saved'){
+      client.forgetSaved();toast('已忘记保存在本机的连接入口。');
+      if(state.session?.authenticated){loadConnections();return route(true);}
+      return showConnect();
+    }
     if(action==='connect' || action==='edit-connection')return await connectDialog(id);
     if(action==='refresh'){state.info=null;clearGalleryCacheForActive();return await route();}
     if(action==='page-prev'){state.index=Math.max(1,state.index-1);return navigate();}
@@ -537,10 +748,11 @@ document.addEventListener('click',async event=>{
     if(action==='remove-filter'){const key=button.dataset.key;if(key==='q')state.q='';else{const filters={...state.filters};delete filters[key];state.filters=filters;}state.index=1;return navigate();}
     if(action==='clear-filters'){state.q='';state.filters={};state.index=1;return navigate();}
     if(action==='open-site'){if(active())window.open(active().baseUrl+'/media','_blank','noopener,noreferrer');return;}
-    if(action==='activate'){await api(`/api/connections/${id}/activate`,'POST',{});state.active=id;state.info=null;return route(true);}
+    if(action==='activate'){await client.activate(id);loadConnections();state.info=null;return route(true);}
     if(action==='test-connection'){const info=await api(`/api/connections/${id}/test`,'POST',{});toast(`连接成功 · ${info.name} · v${info.version} · ${info.latency_ms} ms`);return;}
-    if(action==='delete-connection')return confirmAction('移除 daemon 连接','只删除本控制台保存的连接配置，不修改 daemon 或媒体文件。',async()=>{await api(`/api/connections/${id}`,'DELETE',{});await loadConnections();state.info=null;shell();});
+    if(action==='delete-connection')return confirmAction('移除连接','只删除本控制台保存的连接配置，不修改媒体服务或媒体文件。',async()=>{await api(`/api/connections/${id}`,'DELETE',{});loadConnections();state.info=null;if(state.session.authenticated)shell();else showConnect();});
     if(action==='new' || action==='edit')return await editEntity(id);
+    if(action==='manage-cover')return await manageGalleryCover(id);
     if(action==='browse'){return navigate('resources',{gallery_id:id});}
     if(action==='scan' || action==='verify'){const result=await remote(`${state.page}/${id}/${action}`,'POST',{});toast(result.message);return await route();}
     if(action==='retry'){toast((await remote(`${state.page}/${id}/retry-derivatives`,'POST',{})).message);return await route();}
@@ -556,7 +768,15 @@ document.addEventListener('click',async event=>{
     }
   }catch(error){toast(error.message,true);}finally{button.disabled=false;}
 });
-window.addEventListener('storage',event=>{if(!client?.cloud && (event.key===vaultStorageKey || event.key===null)){client.lock();state.ticket++;state.info=null;state.connections=[];state.active=null;$('#dialog').close();initialize();}});
+// A signed thumbnail can expire or the daemon can go offline after the page
+// rendered. Drop the broken image so the tile's friendly placeholder shows.
+document.addEventListener('error',event=>{
+  const image=event.target;
+  if(!(image instanceof HTMLImageElement) || !image.matches('[data-gallery-cover-image]'))return;
+  const tile=image.closest('[data-cover-tile]');
+  if(tile){tile.dataset.coverBroken='1';tile.title='封面预览加载失败';}
+  image.remove();
+},true);
 window.addEventListener('resize',fitSidebar);
 window.addEventListener('hashchange',()=>{if(location.hash==='#main')return;route();});
 setInterval(()=>{if(document.visibilityState==='visible' && !$('#dialog').open && state.session?.authenticated && active() && ['overview','tasks','backups'].includes(state.page))route(false,true);},8000);
