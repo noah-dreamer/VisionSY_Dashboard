@@ -234,6 +234,7 @@ td .tag-list{max-width:420px}
 @media(max-width:380px){
   .connect-panel{padding:26px 16px}
   .saved-actions .button{flex:1 1 auto}
+}
 /* Gallery cover previews and the standalone cover manager. */
 .gallery-cover-cell{display:flex;align-items:flex-start;min-width:112px}
 .gallery-cover-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
