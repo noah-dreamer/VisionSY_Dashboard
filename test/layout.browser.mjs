@@ -14,7 +14,7 @@ const output = process.env.VISIONSY_LAYOUT_SCREENSHOTS || join(tmpdir(), 'vision
 mkdirSync(output, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 const errors = [];
-const pages = [['overview','工作空间总览'],['users','用户管理'],['groups','用户组与权限'],['sources','媒体目录'],['galleries','图库管理'],['resources','媒体素材'],['tasks','后台任务'],['audit','审计日志'],['backups','数据库备份'],['mail','邮件服务'],['connections','daemon 连接'],['settings','控制台设置']];
+const pages = [['overview','工作空间总览'],['users','用户管理'],['groups','用户组与权限'],['sources','媒体目录'],['galleries','图库管理'],['resources','媒体素材'],['tasks','后台任务'],['audit','审计日志'],['backups','数据库备份'],['mail','邮件服务'],['connections','媒体服务连接'],['settings','控制台设置']];
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 720 }, locale: 'zh-CN' });
   page.on('pageerror', error => errors.push(error.message));
@@ -24,7 +24,7 @@ try {
   await page.getByRole('heading', { name: '用户管理', exact: true }).waitFor();
   assert.equal(await page.locator('a.nav-link[href="#keys"]').count(),0,'Key-management menu must be removed');
   await page.goto(credentials.dashboard_url+'/#keys');
-  await page.getByRole('heading',{name:'daemon 连接',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'媒体服务连接',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'创建新密钥',exact:true}).count(),0);
   console.log('PASS: removed key-management menu and old URL redirects to connections');
   for (const [width,height] of [[1440,900],[1440,720],[1280,600],[1024,450],[844,390],[1024,300]]) {

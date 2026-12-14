@@ -16,7 +16,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-c
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 try {
   const p = await browser.newPage(); await p.goto(credentials.dashboard_url); await unlock(p);
-  const api = path => p.evaluate(async ({ credentials, path }) => { if (!window.__acceptanceReader) { const { BrowserClient } = await import('/client.js'); const c = new BrowserClient(); await c.unlock(credentials.dashboard_username, credentials.dashboard_password); window.__acceptanceReader = c; } const c = window.__acceptanceReader; return c.remote(c.connections().active_id, path); }, { credentials, path });
+  const api = path => p.evaluate(async ({ path }) => { if (!window.__acceptanceReader) { const { BrowserClient } = await import('/client.js'); const c = new BrowserClient(); window.__acceptanceReader = c; } const c = window.__acceptanceReader; return c.remote(c.connections().active_id, path); }, { path });
   const source = (await api('sources')).data.find(s => s.root_path === '/data/visionsy/managed/acceptance-smb'); assert.ok(source);
   const gallery = (await api('galleries?source_id=' + source.id)).data.find(g => g.relative_path === ''); assert.ok(gallery);
   const before = (await api('resources?gallery_id=' + gallery.id)).data; assert.equal(before.length, 1);
@@ -27,7 +27,7 @@ try {
   assert.ok(recovered); assert.ok(!(await api('tasks')).failed.some(j => j.uuid === retry));
   const rows = (await api('resources?gallery_id=' + gallery.id)).data; assert.equal(rows.length, 1); assert.equal(rows[0].id, before[0].id); assert.equal(rows[0].index_status, 'active');
   console.log('PASS Tasks retry executes the prior owned SMB outage scan after remount; media identity is preserved without duplicate indexing');
-  await p.locator('a.nav-link[href="#resources"]').click(); await p.locator('[name=gallery_id]').fill(String(gallery.id)); await p.locator('#search-form button').click(); await p.locator(`[data-action=retry][data-id="${rows[0].id}"]`).click();
+  await p.locator('a.nav-link[href="#galleries"]').click(); await p.locator('#search-form [name=q]').fill(gallery.name); await p.locator('#search-form [type=submit]').click(); await p.locator(`[data-action=browse][data-id="${gallery.id}"]`).click(); await p.locator(`[data-action=retry][data-id="${rows[0].id}"]`).click();
   let previewReady = false;
   for (let i = 0; i < 120; i++) { const row = (await api('resources?gallery_id=' + gallery.id)).data.find(r => r.id === rows[0].id); if (row.derivative_status === 'ready' && row.has_preview) { previewReady = true; break; } await p.waitForTimeout(500); }
   assert.ok(previewReady, 'Actual worker must rebuild preview on the writable CIFS fixture');

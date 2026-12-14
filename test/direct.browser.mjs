@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { createDashboard } from '../server.mjs';
 import { credentials, unlock } from './browser-fixture.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
 const browser = await chromium.launch({executablePath:process.env.CHROME_BIN || '/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
@@ -12,24 +11,34 @@ const page = await browser.newPage({viewport:{width:1440,height:900},acceptDownl
 const dashboardOrigin=new URL(credentials.dashboard_url).origin,daemonOrigin=new URL(credentials.daemon_url).origin;
 page.on('request',request=>requests.push({url:request.url(),method:request.method(),origin:new URL(request.url()).origin}));
 page.on('pageerror',error=>errors.push(error.message));
-const run = async (path, method='GET', data) => page.evaluate(async({credentials,path,method,data})=>{
+// A fresh BrowserClient restores the same-origin, same-tab sessionStorage connection.
+const run = async (path, method='GET', data) => page.evaluate(async({path,method,data})=>{
   const { BrowserClient }=await import('/client.js');
-  const client=new BrowserClient();await client.unlock(credentials.dashboard_username,credentials.dashboard_password);
+  const client=new BrowserClient();
   return client.remote(client.connections().active_id,path,method,data);
-},{credentials,path,method,data});
+},{path,method,data});
+const dashboardApi = () => requests.filter(r=>r.origin===dashboardOrigin&&new URL(r.url).pathname.startsWith('/api/'));
 try {
   await page.goto(credentials.dashboard_url+'/#connections');await unlock(page);
   await page.locator('a.nav-link[href="#overview"]').click();
   await page.getByRole('heading',{name:'工作空间总览',exact:true}).waitFor();
   assert.ok(requests.some(r=>r.origin===daemonOrigin&&r.url.endsWith('/info')));
-  assert.equal(requests.filter(r=>r.origin===dashboardOrigin&&((new URL(r.url).pathname.startsWith('/api/')&&new URL(r.url).pathname!=='/api/session')||r.method!=='GET')).length,0,'Dashboard must receive only static GET requests');
+  assert.equal(dashboardApi().length,0,'Dashboard must serve only static requests');
+  assert.equal(requests.filter(r=>r.origin===dashboardOrigin&&r.method!=='GET').length,0,'Dashboard must receive only static GET requests');
   assert.equal(await page.evaluate(()=>document.cookie.includes('visionsy_dashboard=')),false);
-  console.log('PASS: unchanged UI loads with browser-to-daemon requests, no Dashboard API requests or session cookies');
+  console.log('PASS: direct Dashboard loads with browser-to-daemon requests, no Dashboard API requests or session cookies');
+  // The same tab's sessionStorage must restore the connection after a reload.
+  await page.reload();await page.locator('.layout').waitFor();
+  assert.equal(await page.locator('#connect-form').count(),0,'Refresh must keep the same-tab daemon connection');
+  await page.getByRole('heading',{name:'工作空间总览',exact:true}).waitFor();
+  assert.ok(await page.locator('#node-select option').count()>=2);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('visionsy.direct.session.v1')!==null),true);
+  console.log('PASS: refresh restores the same-tab sessionStorage connection without reconnecting');
   // Wrong key must be rejected by daemon and readable as a CORS JSON error.
-  const wrong=await page.evaluate(async({credentials})=>{
-    const response=await fetch(credentials.daemon_url+'/api/management/v1/info',{credentials:'omit',headers:{Authorization:'Bearer vsy_000000000000.'+'0'.repeat(64)}});
+  const wrong=await page.evaluate(async({daemonUrl})=>{
+    const response=await fetch(daemonUrl+'/api/management/v1/info',{credentials:'omit',headers:{Authorization:'Bearer vsy_000000000000.'+'0'.repeat(64)}});
     return {status:response.status,json:await response.json()};
-  },{credentials});
+  },{daemonUrl:credentials.daemon_url});
   assert.equal(wrong.status,401);assert.ok(wrong.json.message);
   console.log('PASS: browser preflight and authenticated requests work; wrong daemon key returns a readable 401');
   const suffix=Date.now();
@@ -58,27 +67,29 @@ try {
   await page.route(daemonOrigin+'/**',route=>route.abort());
   await page.locator('a.nav-link[href="#users"]').click();
   await page.getByRole('heading',{name:'连接或请求未完成',exact:true}).waitFor();
-  await page.locator('a.nav-link[href="#connections"]').click();await page.getByRole('heading',{name:'daemon 连接',exact:true}).waitFor();
+  await page.locator('a.nav-link[href="#connections"]').click();await page.getByRole('heading',{name:'媒体服务连接',exact:true}).waitFor();
   await page.unroute(daemonOrigin+'/**');
   console.log('PASS: browser can still open and manage saved connections while daemon requests are unavailable');
-  await page.reload();await page.locator('#auth-form').waitFor();
-  assert.equal(await page.locator('input[name=confirm]').count(),0,'Refresh must lock existing vault, not reset it');
-  await unlock(page);assert.equal(await page.locator('#node-select option').count(),2);
-  await page.getByRole('button',{name:'退出登录',exact:true}).click();await page.locator('#auth-form').waitFor();
-  assert.equal(await page.locator('input[name=confirm]').count(),0);
-  await unlock(page);
-  const secrets=await page.evaluate(()=>JSON.stringify({...localStorage}));
-  assert.ok(!secrets.includes(credentials.api_key));assert.ok(!secrets.includes(credentials.dashboard_password));
-  console.log('PASS: refresh and logout lock the local vault, saved connection persists encrypted and unlocks correctly');
-  // A different, unlisted static panel origin cannot read management API data.
-  const {server}=createDashboard();server.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+  // Exit from the connected shell and verify both browser stores no longer hold the key.
+  await page.locator('.top-actions [data-action=disconnect], .top-actions [data-action=logout]').first().click();
+  await page.locator('#connect-form').waitFor();
+  const secrets=await page.evaluate(()=>JSON.stringify({session:{...sessionStorage},local:{...localStorage}}));
+  assert.ok(!secrets.includes(credentials.api_key),'Exit must remove the daemon management key');
+  if(credentials.dashboard_password)assert.ok(!secrets.includes(credentials.dashboard_password));
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('visionsy.direct.session.v1')),null);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('visionsy.direct.remembered.v1')),null);
+  assert.equal(await page.locator('#connect-form input[name=url]').inputValue(),'');
+  assert.equal(await page.locator('#connect-form input[name=token]').inputValue(),'');
+  console.log('PASS: disconnect returns to the connect form and leaves no key in sessionStorage or localStorage');
+  // A different, unlisted static origin cannot read management API data.
+  const other=await browser.newPage();
   try {
-    const other=await browser.newPage();await other.goto(`http://127.0.0.1:${server.address().port}`);
+    await other.goto('data:text/html,unlisted-dashboard-origin');
     const result=await other.evaluate(async({url,token})=>{try{await fetch(url+'/api/management/v1/info',{headers:{Authorization:'Bearer '+token},credentials:'omit'});return 'allowed';}catch{return 'blocked';}},{url:credentials.daemon_url,token:credentials.api_key});
-    assert.equal(result,'blocked');await other.close();
-  }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
+    assert.equal(result,'blocked');
+  } finally {await other.close();}
   console.log('PASS: unlisted Dashboard origin is blocked by daemon CORS');
-  assert.equal(requests.filter(r=>r.origin===dashboardOrigin&&new URL(r.url).pathname.startsWith('/api/')&&new URL(r.url).pathname!=='/api/session').length,0);
+  assert.equal(dashboardApi().length,0);
   assert.deepEqual(errors,[]);
 } finally {
   if(userId)await run(`users/${userId}`,'DELETE',{}).catch(()=>{});

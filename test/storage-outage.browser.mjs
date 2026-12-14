@@ -12,7 +12,7 @@ const offline=host+'-online', sourcePath='/data/visionsy/managed/acceptance-'+(s
 function remount(){execFileSync('sudo',['-A','--','mount','-t','cifs','//127.0.0.1/fixture',host,'-o','guest,port=1445,vers=3.1.1,uid=1000,gid=1000,file_mode=0664,dir_mode=0775,nosuid,nodev,noexec'],{env:{...process.env,SUDO_ASKPASS:process.env.SUDO_ASKPASS||'/home/ziao/.local/bin/sudo-askpass'},stdio:'pipe'});}
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 let swapped=false,page,source,gallery;
-async function api(path){return page.evaluate(async({credentials,path})=>{const {BrowserClient}=await import('/client.js');const c=new BrowserClient();await c.unlock(credentials.dashboard_username,credentials.dashboard_password);return c.remote(c.connections().active_id,path);},{credentials,path});}
+async function api(path){return page.evaluate(async({path})=>{const {BrowserClient}=await import('/client.js');const c=new BrowserClient();return c.remote(c.connections().active_id,path);},{path});}
 async function scan(){await page.locator('a.nav-link[href="#galleries"]').click();await page.locator('#search-form [name=q]').fill(name);await page.locator('#search-form button').click();await page.locator('tr').filter({hasText:name}).locator('[data-action=scan]').click();}
 async function waitScan(previous){
  for(let i=0;i<90;i++) {const g=(await api('galleries?source_id='+source.id)).data.find(g=>g.id===gallery.id);if(g.last_scanned_at!==previous && ['completed','failed'].includes(g.scan_status))return g;await page.waitForTimeout(500);}throw new Error('Gallery background scan did not finish');

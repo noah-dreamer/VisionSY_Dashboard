@@ -6,8 +6,6 @@
   <title>VisionSY Dashboard · 媒体管理控制台</title>
   <link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/style.css">
   <link rel="modulepreload" href="/client.js">
-  <link rel="modulepreload" href="/cloud-client.js">
-  <link rel="modulepreload" href="/crypto.js">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -22,9 +20,10 @@
       </section>
       <section class="auth-form-wrap">
         <div class="auth-form">
-          <div class="eyebrow">WELCOME TO YOUR WORKSPACE</div><h1>管理控制台</h1>
-          <p id="startup-status" role="status">正在读取登录状态…</p>
-          <div class="auth-fields"><label class="field">用户名<input disabled placeholder="你的管理员用户名"></label><label class="field">密码<input type="password" disabled placeholder="至少 10 个字符"></label></div>
+          <div class="eyebrow">DIRECT TO YOUR MEDIA SERVICE</div><h1>连接媒体服务</h1>
+          <p id="startup-status" role="status">正在读取本机连接…</p>
+          <div class="auth-fields"><label class="field">服务地址<input disabled placeholder="http://127.0.0.1:8000"></label><label class="field">管理密钥<input type="password" disabled placeholder="媒体服务生成的管理密钥"></label></div>
+          <p class="field-help">浏览器直接连接媒体服务，不经过 Dashboard 账号或代理。</p>
           <button class="button primary" disabled id="startup-button">正在连接…</button>
           <noscript><p>请启用 JavaScript 后使用管理控制台。</p></noscript>
         </div>
