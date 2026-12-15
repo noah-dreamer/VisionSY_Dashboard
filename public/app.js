@@ -26,7 +26,7 @@ const paths = {
   close:'M6 6l12 12 M6 18 18 6', shield:'m12 2 9 4v6c0 6-9 10-9 10S3 18 3 12V6l9-4z M8 12l3 3 5-5',
   edit:'m16 3 5 5-12 12H4v-5L16 3z M13 6l5 5', trash:'M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7',
   download:'M12 3v12 M6 9l6 6 6-6 M5 16v5h14v-5', clock:'M12 8v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0', lock:'M6 10V7a6 6 0 0 1 12 0v3 M4 10h16v12H4z M12 14v4', settings:'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',
-  alert:'M12 3 2 21h20L12 3z M12 9v5 M12 18h.01',
+  alert:'M12 3 2 21h20L12 3z M12 9v5 M12 18h.01', menu:'M4 7h16 M4 12h16 M4 17h16',
 };
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name] || paths.grid}"/></svg>`;
 const menus = [ ['overview','grid','总览'], ['users','users','用户管理'], ['groups','group','用户组与权限'], ['sources','server','媒体目录'], ['galleries','folder','图库管理'], ['resources','image','媒体素材'], ['tasks','activity','后台任务'], ['audit','file','审计日志'], ['backups','database','数据库备份'], ['mail','mail','邮件服务'], ['connections','link','媒体服务连接'], ['settings','settings','控制台设置'] ];
@@ -59,14 +59,58 @@ function supportsLibraryUx(){
 function toast(message, error=false) { const node=$('#toast');node.textContent=message;node.className=`visible${error?' error':''}`;clearTimeout(toast.timer);toast.timer=setTimeout(()=>node.className='',5000); }
 const api = (path, method='GET', data) => client.api(path, method, data);
 function brand(){return '<img src="/logo.png" alt=""><div><strong>VisionSY<span class="brand-period">.</span></strong><small>校园影像管理</small></div>';}
+const frameCorners=()=>'<svg class="frame-corners" viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false"><path d="M3 20V3h17M44 3h17v17M61 44v17H44M20 61H3V44" stroke="currentColor" stroke-width="2"/><circle cx="32" cy="32" r="9" stroke="currentColor" stroke-width="1.6"/></svg>';
+const apertureBladePath='M553.897 243.79A246 246 0 0 1 502.948 484.455L408 320L364 243.79Z';
+const apertureHexPoints='408,320 364,243.79 276,243.79 232,320 276,396.21 364,396.21';
+function posterAperture(){
+  const blade=deg=>`<path class="blade __CLASS__" d="${apertureBladePath}"${deg?` transform="rotate(${deg} 320 320)"`:''}/>`;
+  const blades=[['blade-white',0],['blade-sky',60],['blade-electric',120],['blade-white',180],['blade-sky',240],['blade-lime',300]].map(([tone,deg])=>blade(deg).replace('__CLASS__',tone)).join('');
+  return `<svg class="poster-aperture" viewBox="0 0 640 640" fill="none" aria-hidden="true" focusable="false"><defs><linearGradient id="ap-white" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d6e6ff"/></linearGradient><linearGradient id="ap-sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dcebff"/><stop offset="1" stop-color="#8eb9ff"/></linearGradient><linearGradient id="ap-blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a76ff"/><stop offset="1" stop-color="#1438ae"/></linearGradient><linearGradient id="ap-lime" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e7ff9d"/><stop offset="1" stop-color="#d5fc64"/></linearGradient></defs><path class="frame-line" d="M24 132V24h108M508 24h108v108M616 508v108H508M132 616H24V508"/><path class="guide-line" d="M0 320h92M548 320h92M320 0v92M320 548v92"/><path class="guide-line guide-ticks" d="M320 50v24M320 566v24M50 320h24M566 320h24"/><circle class="lens-ring lens-ring-outer" cx="320" cy="320" r="286"/><circle class="lens-ring lens-ring-inner" cx="320" cy="320" r="260"/><circle class="lens-glass" cx="320" cy="320" r="248"/><g class="aperture-blades">${blades}</g><g class="aperture-opening"><polygon class="opening-core" points="${apertureHexPoints}"/><polygon class="opening-outline" points="${apertureHexPoints}"/><path class="opening-mark" d="M320 306v28M306 320h28"/></g></svg>`;
+}
+function overviewLens(){
+  const blade=deg=>`<path class="blade __CLASS__" d="${apertureBladePath}"${deg?` transform="rotate(${deg} 320 320)"`:''}/>`;
+  const blades=[['blade-white',0],['blade-sky',60],['blade-electric',120],['blade-white',180],['blade-sky',240],['blade-lime',300]].map(([tone,deg])=>blade(deg).replace('__CLASS__',tone)).join('');
+  return `<svg class="overview-lens" viewBox="0 0 640 640" fill="none" aria-hidden="true" focusable="false"><defs><linearGradient id="ov-white" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d6e6ff"/></linearGradient><linearGradient id="ov-sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dcebff"/><stop offset="1" stop-color="#8eb9ff"/></linearGradient><linearGradient id="ov-blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a76ff"/><stop offset="1" stop-color="#1438ae"/></linearGradient><linearGradient id="ov-lime" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e7ff9d"/><stop offset="1" stop-color="#d5fc64"/></linearGradient></defs><path class="frame-line" d="M24 132V24h108M508 24h108v108M616 508v108H508M132 616H24V508"/><path class="guide-line" d="M0 320h92M548 320h92M320 0v92M320 548v92"/><path class="guide-line guide-ticks" d="M320 50v24M320 566v24M50 320h24M566 320h24"/><circle class="lens-ring lens-ring-outer" cx="320" cy="320" r="286"/><circle class="lens-ring lens-ring-inner" cx="320" cy="320" r="260"/><circle class="lens-glass" cx="320" cy="320" r="248"/><g class="aperture-blades">${blades}</g><g class="aperture-opening"><polygon class="opening-core" points="${apertureHexPoints}"/><polygon class="opening-outline" points="${apertureHexPoints}"/><path class="opening-mark" d="M320 306v28M306 320h28"/></g></svg>`;
+}
+function resetDialog(dialog){if(dialog._closeTimer){clearTimeout(dialog._closeTimer);dialog._closeTimer=0;}dialog._closing=false;dialog.classList.remove('is-closing');}
+function openDialog(dialog){resetDialog(dialog);if(!dialog.open)dialog.showModal();}
+function closeDialog(){
+  const dialog=$('#dialog');if(!dialog?.open || dialog._closing)return;
+  const finish=()=>{if(dialog._closeTimer){clearTimeout(dialog._closeTimer);dialog._closeTimer=0;}dialog._closing=false;dialog.classList.remove('is-closing');if(dialog.open)dialog.close();};
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return;}
+  dialog._closing=true;dialog.classList.add('is-closing');dialog._closeTimer=setTimeout(finish,150);
+}
+function saveSessionUi(){const d=$('#dialog');if(d?.open){resetDialog(d);d.close();}}
+function mobileNavItems(layout){
+  const sidebar=layout?.querySelector('.sidebar');if(!sidebar)return [];
+  return Array.from(sidebar.querySelectorAll('a[href],button:not([disabled]),summary,[tabindex]:not([tabindex="-1"])')).filter(item=>item.getClientRects().length>0 && !item.hasAttribute('hidden'));
+}
+function setMobileNavInert(layout,open){
+  const toggleInert=(node,state)=>{if(!node)return;node.inert=state;if(state)node.setAttribute('inert','');else node.removeAttribute('inert');};
+  toggleInert(layout?.querySelector('.main-wrap'),open);
+  toggleInert(document.querySelector('.skip'),open);
+}
+function setMobileNav(open,restoreFocus=false){
+  const layout=$('.layout');const toggle=layout?.querySelector('.topbar [data-action="toggle-mobile-nav"]');
+  if(!layout)return;
+  const sidebar=layout.querySelector('.sidebar'),focusWasInside=Boolean(sidebar?.contains(document.activeElement));
+  layout.classList.toggle('nav-open',open);
+  setMobileNavInert(layout,open);
+  if(toggle){const label=open?'关闭导航菜单':'打开导航菜单';toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',label);toggle.title=label;}
+  if(open){
+    requestAnimationFrame(()=>{if(!layout.classList.contains('nav-open'))return;const target=layout.querySelector('.nav-link.active')||layout.querySelector('.nav-link');target?.focus({preventScroll:true});});
+  }else if(restoreFocus){toggle?.focus({preventScroll:true});}
+  else if(focusWasInside){(layout.querySelector('#main')||layout.querySelector('.main-wrap'))?.focus({preventScroll:true});}
+}
+function closeMobileNav(restoreFocus=false){if(!$('.layout')?.classList.contains('nav-open'))return;setMobileNav(false,restoreFocus);}
 function savedBackends(){
   const saved=client.savedConnections().data;
   if(!saved.length)return '';
-  return `<section class="saved-backends" aria-label="已记住的媒体服务"><div class="saved-head"><div><span class="section-kicker">常用入口</span><h2>已记住的媒体服务</h2></div><span>${saved.length} 个入口</span></div><div class="saved-list">${saved.map(c=>`<article class="saved-backend"><div class="saved-main"><strong>${esc(c.name)}</strong><small class="mono">${esc(c.baseUrl || c.url)}</small></div><div class="saved-actions">${btn('连接','use-saved',c.id,'small primary')}${btn('编辑','edit-saved',c.id,'small')}${btn('忘记','forget-saved-one',c.id,'small danger')}</div></article>`).join('')}</div><button type="button" class="connect-forget" data-action="forget-saved">忘记所有已记住的入口</button></section>`;
+  return `<section class="saved-backends" aria-label="已记住的媒体服务"><div class="saved-head"><div><h2>已记住的媒体服务</h2><p class="saved-sub">选择入口即可直接连接</p></div><span>${saved.length} 个入口</span></div><div class="saved-list">${saved.map(c=>`<article class="saved-backend"><div class="saved-main"><strong>${esc(c.name)}</strong><small class="mono">${esc(c.baseUrl || c.url)}</small></div><div class="saved-actions">${btn('连接','use-saved',c.id,'small primary')}${btn('编辑','edit-saved',c.id,'small')}${btn('忘记','forget-saved-one',c.id,'small danger')}</div></article>`).join('')}</div><button type="button" class="connect-forget" data-action="forget-saved">忘记所有已记住的入口</button></section>`;
 }
 function showConnect(){
   state.saved=client.savedConnections().data;
-  $('#app').innerHTML=`<div class="auth-layout connect-layout"><section class="auth-art connect-art" aria-label="VisionSY 校园影像管理"><div class="connect-photo" aria-hidden="true"><img src="/campus.webp" alt="" decoding="async" fetchpriority="high"></div><div class="connect-art-inner"><div class="brand brand-on-photo">${brand()}</div><div class="art-title"><p class="edition-mark"><span></span>校园影像 · 管理台</p><h1>把校园的每一帧，<br>收进同一本影像年鉴。</h1><p>连接学校的媒体服务。用户、图库、素材与任务，都在这里统一管理。</p></div><div class="art-foot"><span>浏览器直连媒体服务</span><span>管理操作不经第三方中转</span></div></div></section><section class="auth-form-wrap connect-panel"><div class="connect-stack"><div class="connect-paper"><form class="auth-form connect-form" id="connect-form" novalidate><div class="connect-heading"><p class="edition-mark"><span></span>连接</p><h1>连接媒体服务</h1><p>填写服务地址和管理密钥，确认可用后进入控制台。</p></div><button type="button" class="connect-reset" id="reset-connect-form" hidden>取消编辑并新建连接</button><div class="auth-fields connect-fields"><label class="field">连接名称（可选）<input name="name" maxlength="80" autocomplete="off" placeholder="例如：本机媒体服务"></label><label class="field">服务地址<input name="url" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="http://127.0.0.1:8000"></label><small class="field-help">例如 http://192.168.1.10:8000。只填写以 http:// 或 https:// 开头的地址，不要带路径或账号密码。</small><label class="field">管理密钥<input name="token" type="password" autocomplete="off" placeholder="填写媒体服务的管理密钥"></label><label class="check remember-check"><input type="checkbox" name="remember"> 在这台设备上记住这个连接</label><input type="hidden" name="id" value=""></div><p class="storage-warning"><strong>密钥提醒</strong> 勾选“记住”后，地址和管理密钥会以明文保存在这台设备上，关闭浏览器后仍会保留。共用设备请勿勾选；不勾选时只在当前标签页内有效。</p><div id="connect-status" class="connect-status" role="status" aria-live="polite"></div><div class="connect-actions"><button class="button" type="button" id="test-connection">测试连接</button><button class="button primary" type="submit">连接 ${icon('arrow')}</button></div><noscript><p>请启用 JavaScript 后连接媒体服务。</p></noscript></form></div>${savedBackends()}<p class="connect-footnote">连接信息只发送给你填写的媒体服务。控制台不设账号，也不保存额外的访问密码。</p></div></section></div>`;
+  $('#app').innerHTML=`<div class="auth-layout connect-layout"><section class="auth-art connect-art" aria-label="VisionSY 校园影像管理"><div class="connect-poster" aria-hidden="true">${posterAperture()}</div><div class="connect-art-inner"><div class="brand brand-on-poster">${brand()}</div><div class="art-title"><h1>聚焦校园影像，<br>从这里开始。</h1><p>连接学校的媒体服务。用户、图库、素材与任务，都在同一处管理。</p></div><div class="art-foot"><span>浏览器直连媒体服务</span><span>管理操作不经第三方中转</span></div></div></section><section class="auth-form-wrap connect-panel"><div class="connect-stack"><div class="connect-paper"><form class="auth-form connect-form" id="connect-form" novalidate><div class="connect-heading"><h1>连接媒体服务</h1><p>填写服务地址和管理密钥，确认可用后进入控制台。</p></div><button type="button" class="connect-reset" id="reset-connect-form" hidden>取消编辑并新建连接</button><div class="auth-fields connect-fields"><label class="field field-name">连接名称（可选）<input name="name" maxlength="80" autocomplete="off" placeholder="例如：本机媒体服务"></label><label class="field field-url">服务地址<input name="url" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="http://127.0.0.1:8000"></label><small class="field-help">例如 http://192.168.1.10:8000。只填写以 http:// 或 https:// 开头的地址，不要带路径或账号密码。</small><label class="field field-token">管理密钥<input name="token" type="password" autocomplete="off" placeholder="填写媒体服务的管理密钥"></label><label class="check remember-check"><input type="checkbox" name="remember"> 在这台设备上记住这个连接</label><input type="hidden" name="id" value=""></div><p class="storage-warning"><strong>密钥提醒</strong> 勾选“记住”后，地址和管理密钥会以明文保存在这台设备上，关闭浏览器后仍会保留。共用设备请勿勾选；不勾选时只在当前标签页内有效。</p><div id="connect-status" class="connect-status" role="status" aria-live="polite"></div><div class="connect-actions"><button class="button" type="button" id="test-connection">测试连接</button><button class="button primary" type="submit">连接 ${icon('arrow')}</button></div><noscript><p>请启用 JavaScript 后连接媒体服务。</p></noscript></form></div>${savedBackends()}<p class="connect-footnote">连接信息只发送给你填写的媒体服务。控制台不设账号，也不保存额外的访问密码。</p></div></section></div>`;
   bindConnectForm();
 }
 function connectFormData(){
@@ -140,22 +184,9 @@ function toggleSidebar(button){
   fitSidebar();
 }
 function shell(){
-  const previousNav=$('.sidebar nav');
-  const navScroll={left:previousNav?.scrollLeft || 0};
   const current=menus.find(x=>x[0]===state.page) || menus[0];
-  $('#app').innerHTML=`<div class="layout${state.sidebarCollapsed?' sidebar-collapsed':''}"><aside class="sidebar"><a class="brand" href="#overview" aria-label="VisionSY 总览">${brand()}</a><div class="mobile-nav-caption"><span>管理导航</span><small>左右滑动查看全部</small></div><nav id="dashboard-navigation" aria-label="管理导航">${menus.map(([name,glyph,label],i)=>`${[0,3,6,10].includes(i)?`<div class="nav-label">${{0:'工作台',3:'媒体库',6:'运行与记录',10:'连接与设置'}[i]}</div>`:''}<a class="nav-link ${state.page===name?'active':''}" href="#${name}" aria-label="${label}" title="${label}" ${state.page===name?'aria-current="page"':''}>${icon(glyph)}<span>${label}</span></a>`).join('')}</nav><div class="sidebar-foot"><div class="foot-line"></div><div class="status-line"><span class="dot"></span>直连媒体服务</div><p>校园影像，井然有序。</p><small>VisionSY 管理台 &nbsp; v0.2.0</small></div></aside><div class="main-wrap"><header class="topbar"><div class="topbar-leading"><button class="icon-btn sidebar-toggle" data-action="toggle-sidebar" aria-controls="dashboard-navigation" aria-expanded="${!state.sidebarCollapsed}" aria-label="${state.sidebarCollapsed?'展开左侧菜单':'收起左侧菜单'}" title="${state.sidebarCollapsed?'展开左侧菜单':'收起左侧菜单'}">${icon(state.sidebarCollapsed?'expand':'collapse')}</button><div class="breadcrumb">工作空间<span>/</span><strong>${current[2]}</strong></div></div><div class="top-actions"><select class="node-select" id="node-select" aria-label="切换媒体服务"><option value="">选择媒体服务</option>${connectionList().map(c=>`<option value="${c.id}" ${c.id===state.active?'selected':''}>${esc(c.name)}</option>`).join('')}</select><span class="profile"><span class="avatar">${esc((active()?.name || 'M').slice(0,1).toUpperCase())}</span><span>${esc(active()?.name || '媒体服务')}</span></span><button class="icon-btn" data-action="disconnect" title="断开连接" aria-label="断开连接">${icon('logout')}</button></div></header><main class="content" id="main" tabindex="-1"><div id="view"></div><footer class="page-footer"><span>© ${new Date().getFullYear()} VisionSY · 媒体管理控制台</span><span>${icon('shield')} 浏览器直连媒体服务 · 管理操作不经过第三方服务器</span></footer></main></div></div>`;
-  const nav=$('.sidebar nav');
+  $('#app').innerHTML=`<div class="layout${state.sidebarCollapsed?' sidebar-collapsed':''}"><aside class="sidebar" id="dashboard-sidebar"><div class="sidebar-top"><a class="brand" href="#overview" aria-label="VisionSY 总览">${brand()}</a><button class="icon-btn mobile-nav-close" type="button" data-action="close-mobile-nav" aria-label="关闭导航菜单" title="关闭导航菜单">${icon('close')}</button></div><nav id="dashboard-navigation" aria-label="管理导航">${menus.map(([name,glyph,label],i)=>`${[0,3,6,10].includes(i)?`<div class="nav-label">${{0:'工作台',3:'媒体库',6:'运行与记录',10:'连接与设置'}[i]}</div>`:''}<a class="nav-link ${state.page===name?'active':''}" href="#${name}" aria-label="${label}" title="${label}" ${state.page===name?'aria-current="page"':''}>${icon(glyph)}<span>${label}</span></a>`).join('')}</nav><div class="sidebar-foot"><div class="foot-line"></div><div class="status-line"><span class="dot"></span>直连媒体服务</div><p>校园影像，井然有序。</p><small>VisionSY 管理台 &nbsp; v0.2.0</small></div></aside><button class="nav-backdrop" type="button" data-action="close-mobile-nav" aria-label="关闭导航菜单" tabindex="-1"></button><div class="main-wrap"><header class="topbar"><div class="topbar-leading"><button class="icon-btn sidebar-toggle" type="button" data-action="toggle-sidebar" aria-controls="dashboard-navigation" aria-expanded="${!state.sidebarCollapsed}" aria-label="${state.sidebarCollapsed?'展开左侧菜单':'收起左侧菜单'}" title="${state.sidebarCollapsed?'展开左侧菜单':'收起左侧菜单'}">${icon(state.sidebarCollapsed?'expand':'collapse')}</button><button class="icon-btn mobile-nav-toggle" type="button" data-action="toggle-mobile-nav" aria-controls="dashboard-navigation" aria-expanded="false" aria-label="打开导航菜单" title="打开导航菜单">${icon('menu')}</button><div class="breadcrumb">工作空间<span>/</span><strong>${current[2]}</strong></div></div><div class="top-actions"><select class="node-select" id="node-select" aria-label="切换媒体服务"><option value="">选择媒体服务</option>${connectionList().map(c=>`<option value="${c.id}" ${c.id===state.active?'selected':''}>${esc(c.name)}</option>`).join('')}</select><span class="profile"><span class="avatar">${esc((active()?.name || 'M').slice(0,1).toUpperCase())}</span><span>${esc(active()?.name || '媒体服务')}</span></span><button class="icon-btn" data-action="disconnect" title="断开连接" aria-label="断开连接">${icon('logout')}</button></div></header><main class="content" id="main" tabindex="-1"><div id="view"></div><footer class="page-footer"><span>© ${new Date().getFullYear()} VisionSY · 媒体管理控制台</span><span>${icon('shield')} 浏览器直连媒体服务 · 管理操作不经过第三方服务器</span></footer></main></div></div>`;
   fitSidebar();
-  // On small screens the navigation is a horizontal strip; keep its active item visible.
-  if(!matchMedia('(min-width:761px)').matches){
-    nav.scrollLeft=navScroll.left;
-    const selected=nav.querySelector('.nav-link.active');
-    if(selected){
-      const area=nav.getBoundingClientRect(),link=selected.getBoundingClientRect();
-      if(link.left<area.left)nav.scrollLeft+=link.left-area.left-4;
-      else if(link.right>area.right)nav.scrollLeft+=link.right-area.right+4;
-    }
-  }
   $('#node-select').onchange=async event=>{
     const id=event.target.value;if(!id)return;
     event.target.disabled=true;
@@ -164,8 +195,8 @@ function shell(){
     finally{event.target.disabled=false;}
   };
 }
-function pageHead(title, description, buttons=''){const section=menus.find(item=>item[0]===state.page)?.[2] || '管理台';return `<div class="page-head"><div class="page-head-copy"><div class="eyebrow"><span></span>${esc(section)}</div><h1>${title}</h1><p>${description}</p></div><div class="head-buttons">${buttons}</div></div>`;}
-function empty(title, description, action=''){return `<div class="panel empty"><div class="empty-icon">${icon(menus.find(x=>x[0]===state.page)?.[1] || 'folder')}</div><h2>${esc(title)}</h2><p>${esc(description)}</p>${action}</div>`;}
+function pageHead(title, description, buttons=''){return `<div class="page-head"><div class="page-head-copy"><h1>${title}</h1><p>${description}</p></div><div class="head-buttons">${buttons}</div></div>`;}
+function empty(title, description, action=''){return `<div class="panel empty"><div class="empty-icon" aria-hidden="true">${frameCorners()}</div><h2>${esc(title)}</h2><p>${esc(description)}</p>${action}</div>`;}
 function libraryUpgradePanel(){
   const pages={galleries:['图库管理','管理自动发现和手动创建的图库，查看扫描结果与素材数量。'],resources:['媒体素材','浏览与管理素材索引；缩略图直接从媒体服务加载。']};
   const [title,description]=pages[state.page] || ['工作空间总览',''];
@@ -413,21 +444,21 @@ function overview(data){
   const running=processes.filter(p=>p.state==='RUNNING').length;
   const uptime=processes.find(p=>p.name==='web')?.started_at;
   const failedJobs=Number(stats.failed_jobs)||0,pendingJobs=Number(stats.pending_jobs)||0,failedPreviews=Number(stats.failed_derivatives)||0;
-  const attentionCount=failedJobs+failedPreviews;
+  const needsPreview=failedPreviews>0;
   const statItems=[
     ['users','用户',stats.users,`${fmt(stats.groups)} 个用户组`,'#users','用户管理'],
     ['folder','图库',stats.galleries,`${fmt(stats.sources)} 个媒体目录`,'#galleries','图库管理'],
     ['image','素材',stats.resources,`${fmt(failedPreviews)} 项预览待处理`,'#resources','媒体素材'],
-    ['activity','任务',stats.pending_jobs,`${fmt(failedJobs)} 条失败记录`,'#tasks','后台任务'],
+    ['activity','任务',stats.pending_jobs,`${fmt(failedJobs)} 条历史失败记录`,'#tasks','后台任务'],
   ];
   const attention=[
-    ['失败任务',failedJobs,'#tasks','扫描、处理或写入失败'],
+    ['历史失败任务',failedJobs,'#tasks','历史记录，仅供查阅，不代表当前待办'],
     ['队列待办',pendingJobs,'#tasks','等待处理或正在执行'],
-    ['失败预览',failedPreviews,'#resources?derivative_status=failed','需要重建预览的素材'],
+    ['失败预览素材',failedPreviews,'#resources?derivative_status=failed','需要重建预览的素材'],
   ];
-  return pageHead('工作空间总览','当前媒体服务运行情况，异常与队列优先显示。',btn('打开媒体网站','open-site','','','external')+btn('刷新状态','refresh','','primary','refresh'))+
-  `<section class="attention${attentionCount?' attention-alert':''}" aria-labelledby="attention-title"><div class="attention-head"><div class="attention-title"><p class="eyebrow"><span></span>队列与异常</p><h2 id="attention-title">${attentionCount?`${fmt(attentionCount)} 项需要关注`:'未发现失败任务或失败预览'}</h2><p>${attentionCount?'先处理失败任务和未完成预览，避免影响前台浏览。':`失败任务 ${fmt(failedJobs)} 条，失败预览 ${fmt(failedPreviews)} 项；队列待办 ${fmt(pendingJobs)} 项。`}</p></div><a class="button" href="#tasks">查看后台任务${icon('arrow')}</a></div><div class="attention-grid">${attention.map(([title,value,href,note])=>`<a class="attention-item" href="${href}" aria-label="${esc(`${title}：${fmt(value)}，${note}`)}"><span>${esc(title)}</span><strong>${fmt(value)}</strong><small>${esc(note)}</small></a>`).join('')}</div></section>`+
+  return `<section class="overview-band" aria-labelledby="overview-title"><div class="overview-band-copy"><div class="overview-status-line"><span class="overview-live"><span class="dot"></span>已连接</span><span class="overview-host mono">${esc(state.info?.name || connection.name)} · ${esc(connection.host)}:${esc(String(connection.port))}</span></div><h1 id="overview-title">工作空间总览</h1><p class="overview-summary">${esc(state.info?.name || connection.name)} · v${esc(state.info?.version || '—')} · ${running} / ${processes.length} 个服务运行中 · 浏览器直连</p><div class="overview-band-actions">${btn('打开媒体网站','open-site','','overview-ghost','external')}${btn('刷新状态','refresh','','overview-primary','refresh')}</div></div><div class="overview-band-art" aria-hidden="true">${overviewLens()}</div></section>`+
   `<section class="stats" aria-label="快捷入口">${statItems.map(([glyph,title,value,foot,href,target])=>`<a class="stat" href="${href}" aria-label="${esc(`${target}：${title} ${fmt(value)}，${foot}`)}"><span class="stat-top"><span>${title}</span><span class="stat-icon">${icon(glyph)}</span></span><span class="stat-value">${fmt(value)}</span><span class="stat-foot">${icon('arrow')}<strong>${foot}</strong><span>${target}</span></span></a>`).join('')}</section>`+
+  `<section class="attention${needsPreview?' attention-alert':''}" aria-labelledby="attention-title"><div class="attention-head"><div class="attention-title"><h2 id="attention-title">${needsPreview?`${fmt(failedPreviews)} 项素材预览失败`:'队列与历史记录'}</h2><p>${needsPreview?`失败预览素材 ${fmt(failedPreviews)} 项需重建预览；`:`失败预览素材 ${fmt(failedPreviews)} 项；`}队列待办 ${fmt(pendingJobs)} 项；历史失败任务 ${fmt(failedJobs)} 条，仅作记录，不代表当前待办。</p></div><a class="button" href="#tasks">查看后台任务${icon('arrow')}</a></div><div class="attention-grid">${attention.map(([title,value,href,note])=>`<a class="attention-item" href="${href}" aria-label="${esc(`${title}：${fmt(value)}，${note}`)}"><span>${esc(title)}</span><strong>${fmt(value)}</strong><small>${esc(note)}</small></a>`).join('')}</div></section>`+
   `<div class="grid-two"><section class="panel daemon-card"><header class="panel-head"><h2>当前媒体服务</h2><span class="badge">已连接</span></header><div class="panel-body"><small>${esc(state.info?.name || connection.name)}</small><div class="daemon-address">${esc(connection.host)}<span class="muted">:${connection.port}</span></div><small>浏览器直连 · ${esc(connection.protocol.toUpperCase())} · 管理 API v1</small><dl class="daemon-meta"><div><dt>服务版本</dt><dd>v${esc(state.info?.version || '—')}</dd></div><div><dt>本次运行</dt><dd>${uptime?`${Math.max(1,Math.floor((Date.now()/1000-uptime)/60))} 分钟`:'—'}</dd></div><div><dt>存储可用空间</dt><dd>${bytes(data.runtime.storage_free_bytes)}</dd></div></dl></div></section><section class="panel"><header class="panel-head"><h2>运行服务</h2><small>${running} / ${processes.length} 正常运行</small></header><div class="panel-body services">${processes.length?processes.map(p=>`<div class="service"><div class="service-name">${icon({database:'database',web:'server',worker:'activity',scheduler:'clock'}[p.name])}<div><strong>${esc({database:'数据库',web:'媒体网站',worker:'队列处理',scheduler:'任务调度'}[p.name] || p.name)}</strong><small>${esc(p.name)} · PID ${p.pid}</small></div></div>${badge(p.state)}</div>`).join(''):'<p class="help">当前部署未提供进程状态；数据库连接正常。</p>'}</div></section></div><div class="grid-two"><section class="panel"><header class="panel-head"><h2>最近更新的图库</h2><a class="help" href="#galleries">查看全部 <span aria-hidden="true">→</span></a></header>${table(['图库','素材数量','扫描状态'],data.recent_galleries.map(g=>[`<div class="table-label"><div class="folder-icon">${icon('folder')}</div><div><strong>${esc(g.name)}</strong><small>${date(g.updated_at)}</small></div></div>`,fmt(g.media_count),badge(g.scan_status)]))}</section><section class="panel"><header class="panel-head"><h2>最近动态</h2><a class="help" href="#audit">审计日志 <span aria-hidden="true">→</span></a></header><div class="panel-body activity">${data.recent_logs.length?data.recent_logs.map(log=>`<div class="activity-item"><span class="activity-dot"></span><div><p>${esc(actionLabel(log.action))}</p><small>${esc(log.actor_email || '系统')} · ${date(log.created_at)}</small></div></div>`).join(''):'<p class="help">管理操作会记录在这里。</p>'}</div></section></div>`;
 }
 const actionLabel = action => ({'management.key_created':'创建了管理 API 密钥','admin.user_created':'创建了用户账号','admin.user_updated':'更新了用户信息','admin.user_deleted':'删除了用户账号','admin.user_password_reset':'重置了用户密码','user_group.saved':'保存了用户组权限','user_group.deleted':'删除了用户组','storage_source.saved':'保存了媒体目录','storage_source.scan':'发起了目录扫描','gallery.saved':'更新了图库','gallery.scan':'发起了图库扫描','gallery.scanned':'完成了图库扫描','management.key_revoked':'撤销了管理 API 密钥','database.backup_requested':'创建了数据库备份任务','database.backup_downloaded':'下载了数据库备份','database.backup_deleted':'删除了数据库备份','queue.restart_requested':'请求重启队列进程'}[action] || action);
@@ -475,7 +506,8 @@ async function pageContent(){
     if(!current())return '';
     if(reconcilePage(data,current))return '';
     state.rows=data.data;state.sources=sources.data;
-    const rows=data.data.map(g=>[`<div class="gallery-cover-cell">${galleryCoverMarkup(g)}</div>`,`<div class="table-label"><div class="folder-icon">${icon('folder')}</div><div><strong>${esc(g.name)}</strong>${g.is_visible?'':' <span class="badge neutral">已隐藏</span>'}<small>${esc(g.relative_path || '根图库')}</small></div></div>${tagList(g.tags)}`,esc(g.storage_source?.name),fmt(g.media_resources_count),`${badge(g.scan_status)}<small>${date(g.last_scanned_at)}</small>`,`<div class="row-actions">${btn('管理封面','manage-cover',g.id,'small cover-action','image')}${btn('素材','browse',g.id,'small')}${btn('扫描','scan',g.id,'small')}${btn('重建预览','retry',g.id,'small')}${btn('编辑','edit',g.id,'small')}${btn('删除','delete',g.id,'small danger')}</div>`]);
+    const galleryMoreOpen=matchMedia('(max-width:760px)').matches?'':' open';
+    const rows=data.data.map(g=>[`<div class="gallery-cover-cell">${galleryCoverMarkup(g)}</div>`,`<div class="table-label"><div class="folder-icon">${icon('folder')}</div><div><strong>${esc(g.name)}</strong>${g.is_visible?'':' <span class="badge neutral">已隐藏</span>'}<small>${esc(g.relative_path || '根图库')}</small></div></div>${tagList(g.tags)}`,esc(g.storage_source?.name),fmt(g.media_resources_count),`${badge(g.scan_status)}<small>${date(g.last_scanned_at)}</small>`,`<div class="row-actions">${btn('管理封面','manage-cover',g.id,'small cover-action','image')}${btn('素材','browse',g.id,'small')}<details class="gallery-more"${galleryMoreOpen}><summary class="button small gallery-more-toggle" aria-label="更多操作" title="更多操作">更多</summary><div class="gallery-more-menu">${btn('扫描','scan',g.id,'small')}${btn('重建预览','retry',g.id,'small')}${btn('编辑','edit',g.id,'small')}${btn('删除','delete',g.id,'small danger')}</div></details></div>`]);
     const body=!data.data.length&&hasFilters()?empty('没有符合筛选的图库','尝试调整筛选条件，或清除全部筛选后重新浏览。',btn('清除全部筛选','clear-filters','','small')):table(['封面','图库','媒体目录','素材数量','扫描状态','操作'],rows);
     return pageHead('图库管理','管理自动发现和手动创建的图库，查看扫描结果、素材数量并直接管理封面。',btn('创建图库','new','','primary','plus'))+`<section class="panel gallery-panel">${searchBar('搜索图库名称、说明或标签',labeledFilter('标签',`<input name="tag" type="text" aria-label="标签（精确匹配）" placeholder="精确匹配标签" value="${esc(state.filters.tag || '')}">`,true)+labeledFilter('媒体目录',`<select name="source_id" aria-label="媒体目录筛选"><option value="">所有媒体目录</option>${sources.data.map(s=>`<option value="${s.id}" ${String(state.filters.source_id)===String(s.id)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`))}${activeFilterSummary(data)}${body}${pager(data)}</section>`;
   }
@@ -580,14 +612,14 @@ function field(f, value){
   return `<label class="field${full}">${esc(f.label)}${input}${f.help?`<small>${esc(f.help)}</small>`:''}</label>`;
 }
 function modal(title, description, fields, values, submit, extra=''){
-  const dialog=$('#dialog');dialog.innerHTML=`<header class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2><button class="icon-btn" data-action="close" type="button" aria-label="关闭">${icon('close')}</button></header><form class="dialog-body" id="edit-form"><p class="dialog-subtitle">${esc(description)}</p><div class="form-grid">${fields.map(f=>field(f,values[f.name] ?? f.default ?? '')).join('')}</div><div id="form-message" role="status"></div><div class="form-actions">${extra}<button type="button" class="button" data-action="close">取消</button><button class="button primary" type="submit">保存</button></div></form>`;
+  const dialog=$('#dialog');resetDialog(dialog);dialog.innerHTML=`<header class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2><button class="icon-btn" data-action="close" type="button" aria-label="关闭">${icon('close')}</button></header><form class="dialog-body" id="edit-form"><p class="dialog-subtitle">${esc(description)}</p><div class="form-grid">${fields.map(f=>field(f,values[f.name] ?? f.default ?? '')).join('')}</div><div id="form-message" role="status"></div><div class="form-actions">${extra}<button type="button" class="button" data-action="close">取消</button><button class="button primary" type="submit">保存</button></div></form>`;
   enhanceTagInputs(dialog);
   mountEntityPickers(dialog);
-  if(!dialog.open)dialog.showModal();
+  openDialog(dialog);
   $('#edit-form').onsubmit=async event=>{
     event.preventDefault();const form=event.target;const unmatched=form.querySelector('[data-entity-picker] [role="combobox"][aria-invalid="true"]');if(unmatched){unmatched.reportValidity();return;}const button=form.querySelector('[type=submit]');button.disabled=true;
     const formData=new FormData(form);const data=Object.fromEntries(formData);for(const f of fields){if(f.type==='tags'){data[f.name]=formData.getAll(`${f.name}[]`);delete data[`${f.name}[]`];}if(f.type==='check')data[f.name]=form.elements[f.name].checked;if(f.type==='number')data[f.name]=Number(data[f.name]);if(f.type==='password' && !data[f.name])delete data[f.name];if(f.name.endsWith('_id') && !data[f.name])data[f.name]=null;}
-    try{const close=await submit(data);if(close!==false)dialog.close();}catch(error){formMessage(error.message,true);}finally{button.disabled=false;}
+    try{const close=await submit(data);if(close!==false)closeDialog();}catch(error){formMessage(error.message,true);}finally{button.disabled=false;}
   };
 }
 function formMessage(text,error=false){const node=$('#form-message');if(node){node.className=`inline-message${error?' error':''}`;node.textContent=text;}}
@@ -648,8 +680,9 @@ function galleryCoverDialog(gallery,context={}){
   })();
   const pickerId=nextEntityPickerId();
   const note=mode==='fallback'?'当前手选封面已不可用，系统正在显示自动代用封面。请重新选择素材，或恢复自动封面。':mode==='auto'?'当前封面由系统自动生成；选择素材并保存后会切换为手选封面。':mode==='empty'?'当前图库还没有可用封面。你可以选择一个手选素材，或继续使用自动模式。':'';
+  resetDialog(dialog);
   dialog.dataset.cover='1';
-  dialog.innerHTML=`<header class="dialog-head"><div><div class="eyebrow">图库封面</div><h2 id="dialog-title">管理封面</h2></div><button class="icon-btn" data-action="close" type="button" aria-label="关闭">${icon('close')}</button></header><form class="dialog-body" id="cover-form"><p class="dialog-subtitle">为「${esc(name)}」查看当前封面、搜索并预览本图库可用的照片或视频海报，或一键恢复自动封面。</p><section class="cover-dialog-section"><h3>当前封面</h3><div class="cover-dialog-current">${galleryCoverMarkup(gallery,{large:true})}</div>${note?`<div class="cover-dialog-note">${esc(note)}</div>`:''}</section><section class="cover-dialog-section"><h3>选择手选封面</h3><label class="cover-dialog-label" for="${esc(pickerId)}">封面素材</label>${entityPickerMarkup({id:pickerId,name:'cover_media_resource_id',value:currentManualId,entity:'cover',galleryId,placeholder:'搜索本图库中的照片或视频海报',clearLabel:'清除封面素材',listLabel:'封面素材搜索结果',emptyLabel:''})}<p class="help">仅可选用当前图库中状态正常、文件未丢失且已有缩略图的素材；视频使用海报预览。已归档、文件丢失或没有预览的素材不会入选。</p></section><div id="cover-message" role="status"></div><div class="form-actions cover-dialog-actions"><button type="button" class="button" id="cover-auto" title="使用系统自动生成的封面">${icon('refresh')}恢复自动封面</button><button type="button" class="button" data-action="close">取消</button><button type="submit" class="button primary">保存手选封面</button></div></form>`;
+  dialog.innerHTML=`<header class="dialog-head"><h2 id="dialog-title">管理封面</h2><button class="icon-btn" data-action="close" type="button" aria-label="关闭">${icon('close')}</button></header><form class="dialog-body" id="cover-form"><p class="dialog-subtitle">为「${esc(name)}」查看当前封面、搜索并预览本图库可用的照片或视频海报，或一键恢复自动封面。</p><section class="cover-dialog-section"><h3>当前封面</h3><div class="cover-dialog-current">${galleryCoverMarkup(gallery,{large:true})}</div>${note?`<div class="cover-dialog-note">${esc(note)}</div>`:''}</section><section class="cover-dialog-section"><h3>选择手选封面</h3><label class="cover-dialog-label" for="${esc(pickerId)}">封面素材</label>${entityPickerMarkup({id:pickerId,name:'cover_media_resource_id',value:currentManualId,entity:'cover',galleryId,placeholder:'搜索本图库中的照片或视频海报',clearLabel:'清除封面素材',listLabel:'封面素材搜索结果',emptyLabel:''})}<p class="help">仅可选用当前图库中状态正常、文件未丢失且已有缩略图的素材；视频使用海报预览。已归档、文件丢失或没有预览的素材不会入选。</p></section><div id="cover-message" role="status"></div><div class="form-actions cover-dialog-actions"><button type="button" class="button" id="cover-auto" title="使用系统自动生成的封面">${icon('refresh')}恢复自动封面</button><button type="button" class="button" data-action="close">取消</button><button type="submit" class="button primary">保存手选封面</button></div></form>`;
   dialog.addEventListener('close',()=>{delete dialog.dataset.cover;},{once:true});
   mountEntityPickers(dialog);
   const form=$('#cover-form'),submitButton=form.querySelector('[type=submit]'),autoButton=$('#cover-auto');
@@ -667,7 +700,7 @@ function galleryCoverDialog(gallery,context={}){
     try{
       const result=await saveGalleryCover(daemon,galleryId,value);
       if(result?.data)rememberSavedGallery(daemon,result.data,galleryId);
-      toast('手选封面已保存。');dialog.close();await route();
+      toast('手选封面已保存。');closeDialog();await route();
     }catch(error){coverFormMessage(error.message,true);}
     finally{submitButton.disabled=false;autoButton.disabled=false;}
   };
@@ -677,11 +710,11 @@ function galleryCoverDialog(gallery,context={}){
     try{
       const result=await saveGalleryCover(daemon,galleryId,null);
       if(result?.data)rememberSavedGallery(daemon,result.data,galleryId);
-      toast('已恢复自动封面。');dialog.close();await route();
+      toast('已恢复自动封面。');closeDialog();await route();
     }catch(error){coverFormMessage(error.message,true);}
     finally{submitButton.disabled=false;autoButton.disabled=false;}
   };
-  if(!dialog.open)dialog.showModal();
+  openDialog(dialog);
 }
 async function manageGalleryCover(id){
   const row=state.rows.find(item=>String(item.id)===String(id));
@@ -707,12 +740,16 @@ async function route(rebuild=false,poll=false){
   if(parsed.page!==state.page)rebuild=true;
   state.page=parsed.page;state.q=parsed.filters.q || '';state.index=parsed.filters.page || 1;
   const filters={...parsed.filters};delete filters.q;delete filters.page;state.filters=filters;
+  if(rebuild && $('.layout')?.classList.contains('nav-open'))closeMobileNav(false);
   if(rebuild || !$('#view'))shell();
   const ticket=++state.ticket;
-  if(!poll)$('#view').innerHTML='<div class="loading-line"></div><div class="skeleton">正在加载工作空间…</div>';
+  if(poll){const view=$('#view');view.classList.remove('view-enter');view.classList.add('no-enter');}
+  else $('#view').innerHTML='<div class="loading-line"></div><div class="skeleton">正在加载工作空间…</div>';
   try{
     const content=await pageContent();if(ticket!==state.ticket)return;
-    $('#view').innerHTML=content;bindSearch();mountEntityPickers($('#view'));if(state.page==='mail')bindMail();
+    const view=$('#view');view.innerHTML=content;bindSearch();mountEntityPickers(view);if(state.page==='mail')bindMail();
+    if(poll){view.classList.remove('view-enter');view.classList.add('no-enter');}
+    else{view.classList.remove('no-enter','view-enter');void view.offsetWidth;view.classList.add('view-enter');}
   }catch(error){
     if(ticket!==state.ticket)return;state.info=null;state.online=false;
     $('#view').innerHTML=pageHead('暂时无法读取媒体服务','控制台仍然可用，你可以检查连接或切换到其他媒体服务。')+`<div class="error-panel"><h2>连接或请求未完成</h2><p>${esc(error.message)}</p><div class="head-buttons">${btn('重新连接','refresh','','primary','refresh')}${btn('编辑连接','edit-connection',state.active,'','edit')}<a class="button" href="#connections">管理连接</a></div></div>`;
@@ -737,14 +774,19 @@ function initialize(){
   }
 }
 document.addEventListener('click',async event=>{
+  const navLink=event.target.closest('.nav-link');
+  if(navLink && $('.layout')?.classList.contains('nav-open'))closeMobileNav(false);
   const button=event.target.closest('[data-action]');if(!button)return;
-  const action=button.dataset.action,id=button.dataset.id;button.disabled=true;
+  const action=button.dataset.action,id=button.dataset.id;
+  if(action==='toggle-mobile-nav'){setMobileNav(!$('.layout')?.classList.contains('nav-open'),false);return;}
+  if(action==='close-mobile-nav'){closeMobileNav(true);return;}
+  button.disabled=true;
   try{
     if(action==='toggle-sidebar')return toggleSidebar(button);
-    if(action==='close')return $('#dialog').close();
+    if(action==='close')return closeDialog();
     if(action==='logout' || action==='disconnect'){
       client.disconnect();state.session=client.session();state.info=null;state.connections=[];state.active=null;state.saved=client.savedConnections().data;state.ticket++;
-      if($('#dialog').open)$('#dialog').close();
+      saveSessionUi();
       return showConnect();
     }
     if(action==='use-saved'){const result=await client.useSaved(id);state.session=client.session();toast(`已连接到 ${result.info.name}。`);return start();}
@@ -802,7 +844,31 @@ document.addEventListener('error',event=>{
     frame.title='预览暂不可用';
   }
 },true);
-window.addEventListener('resize',fitSidebar);
+const syncMobileNavViewport=()=>{if(matchMedia('(min-width:761px)').matches)closeMobileNav(false);fitSidebar();};
+window.addEventListener('resize',syncMobileNavViewport);
+window.addEventListener('orientationchange',()=>{closeMobileNav(false);fitSidebar();});
+if(matchMedia('(min-width:761px)').addEventListener)matchMedia('(min-width:761px)').addEventListener('change',syncMobileNavViewport);
+const mobileGalleryQuery=matchMedia('(max-width:760px)');
+if(mobileGalleryQuery.addEventListener)mobileGalleryQuery.addEventListener('change',()=>{const mobile=mobileGalleryQuery.matches;document.querySelectorAll('.gallery-more').forEach(details=>{details.open=!mobile;});});
 window.addEventListener('hashchange',()=>{if(location.hash==='#main')return;route();});
+document.addEventListener('keydown',event=>{
+  const openLayout=$('.layout.nav-open');
+  if(event.key==='Tab' && openLayout){
+    const sidebar=openLayout.querySelector('.sidebar');
+    const items=mobileNavItems(openLayout);
+    if(!items.length){event.preventDefault();return;}
+    const first=items[0],last=items[items.length-1],current=document.activeElement;
+    if(event.shiftKey){
+      if(current===first || !sidebar?.contains(current)){event.preventDefault();last.focus();}
+    }else if(current===last || !sidebar?.contains(current)){event.preventDefault();first.focus();}
+    return;
+  }
+  if(event.key!=='Escape' || event.defaultPrevented)return;
+  if($('#dialog')?.open)return;
+  if($('.layout')?.classList.contains('nav-open')){event.preventDefault();closeMobileNav(true);}
+});
+const appDialog=$('#dialog');
+appDialog?.addEventListener('cancel',event=>{if(appDialog.querySelector('.entity-picker.is-open'))return;event.preventDefault();closeDialog();});
+appDialog?.addEventListener('close',()=>{resetDialog(appDialog);});
 setInterval(()=>{if(document.visibilityState==='visible' && !$('#dialog').open && state.session?.authenticated && active() && ['overview','tasks','backups'].includes(state.page))route(false,true);},8000);
 initialize();

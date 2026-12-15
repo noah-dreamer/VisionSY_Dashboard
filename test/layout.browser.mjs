@@ -27,8 +27,16 @@ try {
   await page.getByRole('heading',{name:'媒体服务连接',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'创建新密钥',exact:true}).count(),0);
   console.log('PASS: removed key-management menu and old URL redirects to connections');
-  for (const [width,height] of [[1440,900],[1440,720],[1280,600],[1024,450],[844,390],[1024,300]]) {
+  for (const [width,height] of [[1382,860],[1440,900],[1440,720],[1366,768],[1280,600],[1024,450],[844,390],[1024,300]]) {
     await page.setViewportSize({width,height});
+    const desktopNavControls=await page.evaluate(()=>{
+      const info=selector=>{const el=document.querySelector(selector),style=getComputedStyle(el);return {display:style.display,visibility:style.visibility,rect:el.getBoundingClientRect().toJSON()};};
+      return {toggle:info('.topbar [data-action="toggle-mobile-nav"]'),close:info('.sidebar [data-action="close-mobile-nav"]')};
+    });
+    assert.equal(desktopNavControls.toggle.display,'none',`${width}x${height}: desktop mobile menu trigger must be hidden`);
+    assert.equal(desktopNavControls.close.display,'none',`${width}x${height}: desktop mobile menu close button must be hidden`);
+    assert.equal(await page.locator('.topbar [data-action="toggle-mobile-nav"]').isVisible(),false,`${width}x${height}: desktop mobile menu trigger visible`);
+    assert.equal(await page.locator('.sidebar [data-action="close-mobile-nav"]').isVisible(),false,`${width}x${height}: desktop mobile menu close visible`);
     for (const [name,title] of pages) {
       await page.locator(`a.nav-link[href="#${name}"]`).click();
       await page.getByRole('heading',{name:title,exact:true}).waitFor();
@@ -92,13 +100,74 @@ try {
   console.log('PASS: collapse/expand, all icon links, remembered preference and keyboard access');
   for(const [width,height] of [[390,844],[760,600]]) {
     await page.setViewportSize({width,height});
+    const menuToggle=page.locator('.topbar [data-action="toggle-mobile-nav"]');
+    const sidebar=page.locator('.sidebar');
+    const backdrop=page.locator('.nav-backdrop');
+    await menuToggle.waitFor();
+    assert.ok(await menuToggle.isVisible(),`${width}x${height}: mobile menu trigger missing`);
+    const assertClosed=async label=>{
+      await sidebar.waitFor({state:'hidden'});
+      assert.equal(await menuToggle.getAttribute('aria-expanded'),'false',`${width}x${height}/${label}: menu trigger still expanded`);
+      assert.equal(await page.locator('.layout').evaluate(el=>el.classList.contains('nav-open')),false,`${width}x${height}/${label}: drawer remained open`);
+      assert.equal(await sidebar.isVisible(),false,`${width}x${height}/${label}: drawer still visible`);
+      assert.equal(await backdrop.isVisible(),false,`${width}x${height}/${label}: backdrop still visible`);
+      assert.equal(await page.locator('.main-wrap').evaluate(el=>el.inert||el.hasAttribute('inert')),false,`${width}x${height}/${label}: main content left inert`);
+    };
+    const openMenu=async (label,deep=false)=>{
+      await menuToggle.click();
+      await page.locator('.layout.nav-open').waitFor();
+      await sidebar.waitFor({state:'visible'});
+      assert.equal(await menuToggle.getAttribute('aria-expanded'),'true',`${width}x${height}/${label}: menu trigger not expanded`);
+      assert.ok(await sidebar.isVisible(),`${width}x${height}/${label}: drawer not visible`);
+      assert.ok(await backdrop.isVisible(),`${width}x${height}/${label}: backdrop not visible`);
+      assert.equal(await page.locator('.sidebar .nav-link.active').count(),1,`${width}x${height}/${label}: selected navigation item missing`);
+      assert.equal(await page.locator('.sidebar .nav-link.active').getAttribute('aria-current'),'page',`${width}x${height}/${label}: active item not marked aria-current`);
+      assert.equal(await page.locator('.main-wrap').evaluate(el=>el.inert||el.hasAttribute('inert')),true,`${width}x${height}/${label}: main content must be inert while drawer is open`);
+      await page.waitForFunction(()=>document.querySelector('.sidebar')?.contains(document.activeElement));
+      if(deep){
+        const items=await page.locator('.sidebar a[href], .sidebar button:not([disabled]), .sidebar summary').count();
+        for(let i=0;i<=items;i++){
+          await page.keyboard.press('Tab');
+          assert.ok(await page.evaluate(()=>document.querySelector('.sidebar')?.contains(document.activeElement)),`${width}x${height}/${label}: Tab escaped drawer behind backdrop`);
+        }
+        await page.keyboard.press('Shift+Tab');
+        assert.ok(await page.evaluate(()=>document.querySelector('.sidebar')?.contains(document.activeElement)),`${width}x${height}/${label}: Shift+Tab escaped drawer behind backdrop`);
+      }
+    };
+    await assertClosed('initial');
+    await openMenu('Esc close',true);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!document.querySelector('.layout')?.classList.contains('nav-open'));
+    await assertClosed('Esc close');
+    assert.ok(await menuToggle.evaluate(el=>el===document.activeElement),`${width}x${height}: Esc must return focus to menu trigger`);
+    await openMenu('button close');
+    await page.locator('.sidebar [data-action="close-mobile-nav"]').click();
+    await page.waitForFunction(()=>!document.querySelector('.layout')?.classList.contains('nav-open'));
+    await assertClosed('button close');
     for(const [name,title] of pages) {
+      await openMenu(`open ${name}`);
       await page.locator(`a.nav-link[href="#${name}"]`).click();
       await page.getByRole('heading',{name:title,exact:true}).waitFor();
+      await page.waitForFunction(()=>!document.querySelector('.layout')?.classList.contains('nav-open'));
+      await assertClosed(`after ${name}`);
+      assert.equal(await page.evaluate(()=>Boolean(document.querySelector('.sidebar')?.contains(document.activeElement))),false,`${width}x${height}/${name}: focus stayed behind closed drawer`);
+      const selected=page.locator(`a.nav-link[href="#${name}"]`);
+      assert.ok(await selected.evaluate(el=>el.classList.contains('active') && el.getAttribute('aria-current')==='page'),`${name}: clicked page is not selected in navigation`);
+      assert.equal(await page.locator('.sidebar .nav-link.active').count(),1,`${name}: expected exactly one selected navigation item`);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name}: mobile horizontal overflow`);
     }
+    await openMenu('resize close');
+    await page.setViewportSize({width:844,height:390});
+    await page.waitForFunction(()=>!document.querySelector('.layout')?.classList.contains('nav-open'));
+    assert.equal(await page.locator('.main-wrap').evaluate(el=>el.inert||el.hasAttribute('inert')),false,`${width}x${height}: main content left inert after desktop resize`);
+    assert.equal(await page.locator('.topbar [data-action="toggle-mobile-nav"]').isVisible(),false,`${width}x${height}: mobile toggle visible after desktop resize`);
+    await page.setViewportSize({width,height});
+    await openMenu('orientation change close');
+    await page.evaluate(()=>window.dispatchEvent(new Event('orientationchange')));
+    await page.waitForFunction(()=>!document.querySelector('.layout')?.classList.contains('nav-open'));
+    await assertClosed('orientation change close');
     await page.screenshot({path:join(output,`mobile-${width}x${height}.png`)});
-    console.log(`PASS: ${width}x${height}, all ${pages.length} pages; responsive navigation remains usable`);
+    console.log(`PASS: ${width}x${height}, all ${pages.length} pages; drawer open/close, Esc, selected state and auto-close after navigation`);
   }
   assert.deepEqual(errors,[],'Browser exceptions');
 } finally {
