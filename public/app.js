@@ -26,6 +26,7 @@ const paths = {
   close:'M6 6l12 12 M6 18 18 6', shield:'m12 2 9 4v6c0 6-9 10-9 10S3 18 3 12V6l9-4z M8 12l3 3 5-5',
   edit:'m16 3 5 5-12 12H4v-5L16 3z M13 6l5 5', trash:'M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7',
   download:'M12 3v12 M6 9l6 6 6-6 M5 16v5h14v-5', clock:'M12 8v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0', lock:'M6 10V7a6 6 0 0 1 12 0v3 M4 10h16v12H4z M12 14v4', settings:'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',
+  alert:'M12 3 2 21h20L12 3z M12 9v5 M12 18h.01',
 };
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name] || paths.grid}"/></svg>`;
 const menus = [ ['overview','grid','总览'], ['users','users','用户管理'], ['groups','group','用户组与权限'], ['sources','server','媒体目录'], ['galleries','folder','图库管理'], ['resources','image','媒体素材'], ['tasks','activity','后台任务'], ['audit','file','审计日志'], ['backups','database','数据库备份'], ['mail','mail','邮件服务'], ['connections','link','媒体服务连接'], ['settings','settings','控制台设置'] ];
@@ -57,15 +58,15 @@ function supportsLibraryUx(){
 }
 function toast(message, error=false) { const node=$('#toast');node.textContent=message;node.className=`visible${error?' error':''}`;clearTimeout(toast.timer);toast.timer=setTimeout(()=>node.className='',5000); }
 const api = (path, method='GET', data) => client.api(path, method, data);
-function brand(){return '<img src="/logo.png" alt=""><div><strong>VisionSY<span class="brand-period">.</span></strong><small>MEDIA CONTROL CENTER</small></div>';}
+function brand(){return '<img src="/logo.png" alt=""><div><strong>VisionSY<span class="brand-period">.</span></strong><small>校园影像管理</small></div>';}
 function savedBackends(){
   const saved=client.savedConnections().data;
   if(!saved.length)return '';
-  return `<section class="saved-backends" aria-label="已保存的媒体服务"><div class="saved-head"><h2>已保存的媒体服务</h2><span>${saved.length} 个入口</span></div><div class="saved-list">${saved.map(c=>`<article class="saved-backend"><div class="saved-main"><strong>${esc(c.name)}</strong><small class="mono">${esc(c.baseUrl || c.url)}</small></div><div class="saved-actions">${btn('连接','use-saved',c.id,'small primary')}${btn('编辑','edit-saved',c.id,'small')}${btn('忘记','forget-saved-one',c.id,'small danger')}</div></article>`).join('')}</div><button type="button" class="connect-forget" data-action="forget-saved">忘记所有已保存的入口</button></section>`;
+  return `<section class="saved-backends" aria-label="已记住的媒体服务"><div class="saved-head"><div><span class="section-kicker">常用入口</span><h2>已记住的媒体服务</h2></div><span>${saved.length} 个入口</span></div><div class="saved-list">${saved.map(c=>`<article class="saved-backend"><div class="saved-main"><strong>${esc(c.name)}</strong><small class="mono">${esc(c.baseUrl || c.url)}</small></div><div class="saved-actions">${btn('连接','use-saved',c.id,'small primary')}${btn('编辑','edit-saved',c.id,'small')}${btn('忘记','forget-saved-one',c.id,'small danger')}</div></article>`).join('')}</div><button type="button" class="connect-forget" data-action="forget-saved">忘记所有已记住的入口</button></section>`;
 }
 function showConnect(){
   state.saved=client.savedConnections().data;
-  $('#app').innerHTML=`<div class="auth-layout connect-layout"><section class="auth-art connect-art"><div class="brand">${brand()}</div><div class="art-orbit" aria-hidden="true"></div><div class="art-title"><div class="eyebrow">DIRECT TO YOUR MEDIA SERVICE</div><h1>连接媒体服务，<br>开始管理。</h1><p>浏览器直接连接你的媒体服务。管理操作不会经过第三方服务器，也不需要另外注册账号。</p></div><div class="art-foot">VISIONSY DASHBOARD &nbsp; / &nbsp; DIRECT CONNECTION</div></section><section class="auth-form-wrap connect-panel"><div class="connect-stack"><form class="auth-form connect-form" id="connect-form" novalidate><div class="eyebrow">CONNECT</div><h1>连接媒体服务</h1><p>填写服务地址和管理密钥。连接前会先确认服务是否可用。</p><button type="button" class="connect-reset" id="reset-connect-form" hidden>取消编辑并新建连接</button><div class="auth-fields connect-fields"><label class="field">连接名称（可选）<input name="name" maxlength="80" autocomplete="off" placeholder="例如：本机媒体服务"></label><label class="field">服务地址<input name="url" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="http://127.0.0.1:8000"></label><small class="field-help">例如 http://192.168.1.10:8000。只填写以 http:// 或 https:// 开头的服务地址，不要带后面的路径、问号内容或账号密码。</small><label class="field">管理密钥<input name="token" type="password" autocomplete="off" placeholder="填写媒体服务的管理密钥"></label><label class="check remember-check"><input type="checkbox" name="remember"> 在这台设备上记住这个连接</label><input type="hidden" name="id" value=""></div><p class="storage-warning">勾选“记住”后，地址和管理密钥会以明文保存在这台设备上，关闭浏览器后仍会保留。共用设备请勿勾选；不勾选时只在当前标签页内有效。</p><div id="connect-status" class="connect-status" role="status" aria-live="polite"></div><div class="connect-actions"><button class="button" type="button" id="test-connection">测试连接</button><button class="button primary" type="submit">连接 ${icon('arrow')}</button></div><noscript><p>请启用 JavaScript 后连接媒体服务。</p></noscript></form>${savedBackends()}</div></section></div>`;
+  $('#app').innerHTML=`<div class="auth-layout connect-layout"><section class="auth-art connect-art" aria-label="VisionSY 校园影像管理"><div class="connect-photo" aria-hidden="true"><img src="/campus.webp" alt="" decoding="async" fetchpriority="high"></div><div class="connect-art-inner"><div class="brand brand-on-photo">${brand()}</div><div class="art-title"><p class="edition-mark"><span></span>校园影像 · 管理台</p><h1>把校园的每一帧，<br>收进同一本影像年鉴。</h1><p>连接学校的媒体服务。用户、图库、素材与任务，都在这里统一管理。</p></div><div class="art-foot"><span>浏览器直连媒体服务</span><span>管理操作不经第三方中转</span></div></div></section><section class="auth-form-wrap connect-panel"><div class="connect-stack"><div class="connect-paper"><form class="auth-form connect-form" id="connect-form" novalidate><div class="connect-heading"><p class="edition-mark"><span></span>连接</p><h1>连接媒体服务</h1><p>填写服务地址和管理密钥，确认可用后进入控制台。</p></div><button type="button" class="connect-reset" id="reset-connect-form" hidden>取消编辑并新建连接</button><div class="auth-fields connect-fields"><label class="field">连接名称（可选）<input name="name" maxlength="80" autocomplete="off" placeholder="例如：本机媒体服务"></label><label class="field">服务地址<input name="url" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="http://127.0.0.1:8000"></label><small class="field-help">例如 http://192.168.1.10:8000。只填写以 http:// 或 https:// 开头的地址，不要带路径或账号密码。</small><label class="field">管理密钥<input name="token" type="password" autocomplete="off" placeholder="填写媒体服务的管理密钥"></label><label class="check remember-check"><input type="checkbox" name="remember"> 在这台设备上记住这个连接</label><input type="hidden" name="id" value=""></div><p class="storage-warning"><strong>密钥提醒</strong> 勾选“记住”后，地址和管理密钥会以明文保存在这台设备上，关闭浏览器后仍会保留。共用设备请勿勾选；不勾选时只在当前标签页内有效。</p><div id="connect-status" class="connect-status" role="status" aria-live="polite"></div><div class="connect-actions"><button class="button" type="button" id="test-connection">测试连接</button><button class="button primary" type="submit">连接 ${icon('arrow')}</button></div><noscript><p>请启用 JavaScript 后连接媒体服务。</p></noscript></form></div>${savedBackends()}<p class="connect-footnote">连接信息只发送给你填写的媒体服务。控制台不设账号，也不保存额外的访问密码。</p></div></section></div>`;
   bindConnectForm();
 }
 function connectFormData(){
@@ -116,6 +117,28 @@ function bindConnectForm(){
 function readSidebarPreference(){
   try{return localStorage.getItem('visionsy.sidebarCollapsed')==='1';}catch{return false;}
 }
+const smallScreen = matchMedia('(max-width:760px)');
+function bindDrawer(){
+  const drawer=$('#nav-drawer'), sidebar=$('.sidebar'), layout=$('.layout');
+  if (!drawer || !sidebar) return;
+  const trigger=$('#nav-open');
+  if(smallScreen.matches){
+    drawer.append(sidebar);
+    trigger.onclick=()=>{
+      drawer.showModal();
+      trigger.setAttribute('aria-expanded','true');
+      const selected=sidebar.querySelector('[aria-current]');
+      selected?.focus({preventScroll:true});
+      selected?.scrollIntoView({block:'nearest'});
+    };
+    drawer.onclose=()=>trigger.setAttribute('aria-expanded','false');
+    drawer.onclick=e=>{if(e.target===drawer || e.target.closest('a,button'))drawer.close();};
+  }else{
+    if(drawer.open)drawer.close();
+    layout.prepend(sidebar);
+  }
+}
+smallScreen.addEventListener('change',()=>{ bindDrawer(); fitSidebar(); });
 function fitSidebar(){
   const sidebar=$('.sidebar'),nav=sidebar?.querySelector('nav');
   if(!nav)return;
@@ -139,22 +162,10 @@ function toggleSidebar(button){
   fitSidebar();
 }
 function shell(){
-  const previousNav=$('.sidebar nav');
-  const navScroll={left:previousNav?.scrollLeft || 0};
   const current=menus.find(x=>x[0]===state.page) || menus[0];
-  $('#app').innerHTML=`<div class="layout${state.sidebarCollapsed?' sidebar-collapsed':''}"><aside class="sidebar"><a class="brand" href="#overview" aria-label="VisionSY 总览">${brand()}</a><nav id="dashboard-navigation" aria-label="管理导航">${menus.map(([name,glyph,label],i)=>`${[0,3,6,10].includes(i)?`<div class="nav-label">${{0:'WORKSPACE',3:'MEDIA LIBRARY',6:'OPERATIONS',10:'PREFERENCES'}[i]}</div>`:''}<a class="nav-link ${state.page===name?'active':''}" href="#${name}" aria-label="${label}" title="${label}" ${state.page===name?'aria-current="page"':''}>${icon(glyph)}<span>${label}</span></a>`).join('')}</nav><div class="sidebar-foot"><div class="foot-line"></div><div class="status-line"><span class="dot"></span>独立管理 · 自主连接</div><p>你的影像，井然有序。</p><small>VisionSY Dashboard &nbsp; v0.2.0</small></div></aside><div class="main-wrap"><header class="topbar"><div class="topbar-leading"><button class="icon-btn sidebar-toggle" data-action="toggle-sidebar" aria-controls="dashboard-navigation" aria-expanded="${!state.sidebarCollapsed}" aria-label="${state.sidebarCollapsed?'展开左侧菜单':'收起左侧菜单'}" title="${state.sidebarCollapsed?'展开左侧菜单':'收起左侧菜单'}">${icon(state.sidebarCollapsed?'expand':'collapse')}</button><div class="breadcrumb">工作空间<span>/</span><strong>${current[2]}</strong></div></div><div class="top-actions"><select class="node-select" id="node-select" aria-label="切换媒体服务"><option value="">选择媒体服务</option>${connectionList().map(c=>`<option value="${c.id}" ${c.id===state.active?'selected':''}>${esc(c.name)}</option>`).join('')}</select><span class="profile"><span class="avatar">${esc((active()?.name || 'M').slice(0,1).toUpperCase())}</span><span>${esc(active()?.name || '媒体服务')}</span></span><button class="icon-btn" data-action="disconnect" title="断开连接" aria-label="断开连接">${icon('logout')}</button></div></header><main class="content" id="main" tabindex="-1"><div id="view"></div><footer class="page-footer"><span>© ${new Date().getFullYear()} VisionSY · 媒体管理控制台</span><span>${icon('shield')} 浏览器直连媒体服务 · 管理操作不经过第三方服务器</span></footer></main></div></div>`;
-  const nav=$('.sidebar nav');
+  $('#app').innerHTML=`<div class="layout${state.sidebarCollapsed?' sidebar-collapsed':''}"><aside class="sidebar"><a class="brand" href="#overview" aria-label="VisionSY 总览">${brand()}</a><button type="button" class="icon-btn drawer-close" aria-label="关闭管理导航"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 5l14 14M19 5 5 19"/></svg></button><nav id="dashboard-navigation" aria-label="管理导航">${menus.map(([name,glyph,label],i)=>`${[0,3,6,10].includes(i)?`<div class="nav-label">${{0:'工作台',3:'媒体库',6:'运行与记录',10:'连接与设置'}[i]}</div>`:''}<a class="nav-link ${state.page===name?'active':''}" href="#${name}" aria-label="${label}" title="${label}" ${state.page===name?'aria-current="page"':''}>${icon(glyph)}<span>${label}</span></a>`).join('')}</nav><div class="sidebar-foot"><div class="foot-line"></div><div class="status-line"><span class="dot"></span>直连媒体服务</div><small>VisionSY 管理台 &nbsp; v0.2.0</small></div></aside><dialog id="nav-drawer" aria-label="管理导航"></dialog><div class="main-wrap"><header class="topbar"><div class="topbar-leading"><button class="icon-btn" id="nav-open" aria-label="打开管理导航" aria-controls="nav-drawer" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button class="icon-btn sidebar-toggle" data-action="toggle-sidebar" aria-controls="dashboard-navigation" aria-expanded="${!state.sidebarCollapsed}" aria-label="${state.sidebarCollapsed?'展开左侧菜单':'收起左侧菜单'}" title="${state.sidebarCollapsed?'展开左侧菜单':'收起左侧菜单'}">${icon(state.sidebarCollapsed?'expand':'collapse')}</button><div class="breadcrumb">工作空间<span>/</span><strong>${current[2]}</strong></div></div><div class="top-actions"><select class="node-select" id="node-select" aria-label="切换媒体服务"><option value="">选择媒体服务</option>${connectionList().map(c=>`<option value="${c.id}" ${c.id===state.active?'selected':''}>${esc(c.name)}</option>`).join('')}</select><span class="profile"><span class="avatar">${esc((active()?.name || 'M').slice(0,1).toUpperCase())}</span><span>${esc(active()?.name || '媒体服务')}</span></span><button class="icon-btn" data-action="disconnect" title="断开连接" aria-label="断开连接">${icon('logout')}</button></div></header><main class="content" id="main" tabindex="-1"><div id="view"></div><footer class="page-footer"><span>© ${new Date().getFullYear()} VisionSY · 媒体管理控制台</span><span>${icon('shield')} 浏览器直连媒体服务 · 管理操作不经过第三方服务器</span></footer></main></div></div>`;
+  bindDrawer();
   fitSidebar();
-  // On small screens the navigation is a horizontal strip; keep its active item visible.
-  if(!matchMedia('(min-width:761px)').matches){
-    nav.scrollLeft=navScroll.left;
-    const selected=nav.querySelector('.nav-link.active');
-    if(selected){
-      const area=nav.getBoundingClientRect(),link=selected.getBoundingClientRect();
-      if(link.left<area.left)nav.scrollLeft+=link.left-area.left-4;
-      else if(link.right>area.right)nav.scrollLeft+=link.right-area.right+4;
-    }
-  }
   $('#node-select').onchange=async event=>{
     const id=event.target.value;if(!id)return;
     event.target.disabled=true;
@@ -163,14 +174,14 @@ function shell(){
     finally{event.target.disabled=false;}
   };
 }
-function pageHead(title, description, buttons=''){return `<div class="page-head"><div><div class="eyebrow">VISIONSY / ${esc(state.page.toUpperCase())}</div><h1>${title}</h1><p>${description}</p></div><div class="head-buttons">${buttons}</div></div>`;}
+function pageHead(title, description, buttons=''){const section=menus.find(item=>item[0]===state.page)?.[2] || '管理台';return `<div class="page-head"><div class="page-head-copy"><div class="eyebrow"><span></span>${esc(section)}</div><h1>${title}</h1><p>${description}</p></div><div class="head-buttons">${buttons}</div></div>`;}
 function empty(title, description, action=''){return `<div class="panel empty"><div class="empty-icon">${icon(menus.find(x=>x[0]===state.page)?.[1] || 'folder')}</div><h2>${esc(title)}</h2><p>${esc(description)}</p>${action}</div>`;}
 function libraryUpgradePanel(){
-  const pages={galleries:['图库管理','管理自动发现和手动创建的图库，查看扫描结果与素材数量。'],resources:['媒体素材','浏览与管理素材索引；缩略图直接从 daemon 加载。']};
+  const pages={galleries:['图库管理','管理自动发现和手动创建的图库，查看扫描结果与素材数量。'],resources:['媒体素材','浏览与管理素材索引；缩略图直接从媒体服务加载。']};
   const [title,description]=pages[state.page] || ['工作空间总览',''];
   return pageHead(title,description)+empty('请先升级媒体服务','当前媒体服务版本较旧，升级后可使用标签检索、按名称选择图库和封面。',`<div class="head-buttons"><a class="button" href="#connections">管理连接</a>${btn('打开媒体网站','open-site','','primary','external')}${btn('重新检查服务版本','refresh','','','refresh')}</div>`);
 }
-function table(headers, rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${headers.length}"><div class="empty">暂无符合条件的记录</div></td></tr>`}</tbody></table></div>`;}
+function table(headers, rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr class="empty-row"><td colspan="${headers.length}"><div class="empty">暂无符合条件的记录</div></td></tr>`}</tbody></table></div>`;}
 function pager(data){return data.last_page?`<div class="pager"><span>共 ${fmt(data.total)} 条 · 第 ${data.current_page} / ${data.last_page} 页</span><button class="button small" data-action="page-prev" ${data.current_page<=1?'disabled':''}>上一页</button><button class="button small" data-action="page-next" ${data.current_page>=data.last_page?'disabled':''}>下一页</button></div>`:'';}
 // Repair an out-of-range ?page= only after the daemon's paginator response has
 // been accepted for this render (stale-ticket check first). replaceState keeps
@@ -187,7 +198,7 @@ function reconcilePage(data,current){
   route();
   return true;
 }
-function labeledFilter(label, control){return `<label class="filter-field"><span>${esc(label)}</span>${control}</label>`;}
+function labeledFilter(label, control, wide=false){return `<label class="filter-field${wide?' filter-wide':''}"><span>${esc(label)}</span>${control}</label>`;}
 let entityPickerCounter = 0;
 function nextEntityPickerId(){entityPickerCounter++;return `entity-picker-${entityPickerCounter}`;}
 // Static markup for the shared picker. The hidden named field carries the
@@ -199,7 +210,7 @@ function entityPickerMarkup({id,name,value='',entity='gallery',galleryId='',plac
 }
 function entityFilterField(label, config){
   const id=nextEntityPickerId();
-  return `<div class="filter-field entity-filter-field"><label for="${esc(id)}">${esc(label)}</label>${entityPickerMarkup({id,name:config.name,value:config.value,entity:config.entity||'gallery',galleryId:config.galleryId||'',placeholder:config.placeholder||'',clearLabel:config.clearLabel||`清除${label}`,listLabel:config.listLabel||`${label}搜索结果`,emptyLabel:config.emptyLabel||''})}</div>`;
+  return `<div class="filter-field entity-filter-field filter-wide"><label for="${esc(id)}">${esc(label)}</label>${entityPickerMarkup({id,name:config.name,value:config.value,entity:config.entity||'gallery',galleryId:config.galleryId||'',placeholder:config.placeholder||'',clearLabel:config.clearLabel||`清除${label}`,listLabel:config.listLabel||`${label}搜索结果`,emptyLabel:config.emptyLabel||''})}</div>`;
 }
 function galleryCacheKey(daemon,id){return `${daemon}:${String(id)}`;}
 function cacheGalleryEntity(daemon,gallery){
@@ -391,7 +402,7 @@ function activeFilterSummary(data){
   return `<div class="active-filters" aria-label="当前筛选条件"><span class="active-filters-label">当前筛选</span>${chips}<button type="button" class="filter-clear" data-action="clear-filters">清除全部</button>${data?.total!==undefined?`<span class="active-filters-count">共 ${fmt(data.total)} 条</span>`:''}</div>`;
 }
 function hasFilters(){return Boolean(state.q.trim()) || Object.values(state.filters).some(value=>String(value??'').trim()!=='');}
-function searchBar(placeholder, extra=''){return `<form class="toolbar" id="search-form"><label class="search">${icon('search')}<input name="q" aria-label="搜索" placeholder="${esc(placeholder)}" value="${esc(state.q)}"></label>${extra}<button class="button small" type="submit">查询</button></form>`;}
+function searchBar(placeholder, extra=''){return `<form class="toolbar search-toolbar" id="search-form"><div class="search-line"><label class="search">${icon('search')}<input name="q" aria-label="搜索" placeholder="${esc(placeholder)}" value="${esc(state.q)}"></label><button class="button small search-submit" type="submit">查询</button></div>${extra}</form>`;}
 function bindSearch(){const form=$('#search-form');if(form)form.onsubmit=event=>{event.preventDefault();const unmatched=form.querySelector('[data-entity-picker] [role="combobox"][aria-invalid="true"]');if(unmatched){unmatched.reportValidity();return;}const data=Object.fromEntries(new FormData(form));state.q=String(data.q ?? '');delete data.q;const filters={};for(const [key,value] of Object.entries(data)){const text=String(value ?? '');if(text.trim()!=='')filters[key]=text;}state.filters=filters;state.index=1;navigate();};}
 function navigate(page=state.page, filters={q:state.q,...state.filters,page:state.index}){
   const next=serializeHash(page,filters);
@@ -411,9 +422,23 @@ function overview(data){
   const connection=active();const stats=data.stats;const processes=data.runtime.processes.filter(p=>p.name!=='bootstrap');
   const running=processes.filter(p=>p.state==='RUNNING').length;
   const uptime=processes.find(p=>p.name==='web')?.started_at;
-  const statItems=[['users','用户总数',stats.users,`${fmt(stats.groups)} 个用户组`],['folder','媒体图库',stats.galleries,`${fmt(stats.sources)} 个媒体目录`],['image','媒体素材',stats.resources,`${fmt(stats.failed_derivatives)} 项预览待处理`],['activity','后台任务',stats.pending_jobs,`${fmt(stats.failed_jobs)} 条失败记录`]];
-  return pageHead('工作空间总览','一览媒体服务运行情况，继续今天的管理工作。',btn('打开媒体网站','open-site','','','external')+btn('刷新状态','refresh','','primary','refresh'))+
-  `<section class="stats" aria-label="工作空间统计">${statItems.map(([glyph,title,value,foot])=>`<article class="stat"><div class="stat-top"><span>${title}</span><div class="stat-icon">${icon(glyph)}</div></div><div class="stat-value">${fmt(value)}</div><div class="stat-foot">${icon('arrow')}<strong>${foot}</strong><span>当前 daemon</span></div></article>`).join('')}</section><div class="grid-two"><section class="panel daemon-card"><header class="panel-head"><h2>当前连接的 daemon</h2><span class="badge">已连接</span></header><div class="panel-body"><small>${esc(state.info?.name || connection.name)}</small><div class="daemon-address">${esc(connection.host)}<span class="muted">:${connection.port}</span></div><small>通过主机地址连接 · ${esc(connection.protocol.toUpperCase())} · API v1</small><dl class="daemon-meta"><div><dt>服务版本</dt><dd>v${esc(state.info?.version || '—')}</dd></div><div><dt>本次运行</dt><dd>${uptime?`${Math.max(1,Math.floor((Date.now()/1000-uptime)/60))} 分钟`:'—'}</dd></div><div><dt>存储可用空间</dt><dd>${bytes(data.runtime.storage_free_bytes)}</dd></div></dl></div></section><section class="panel"><header class="panel-head"><h2>运行服务</h2><small>${running} / ${processes.length} 正常运行</small></header><div class="panel-body services">${processes.length?processes.map(p=>`<div class="service"><div class="service-name">${icon({database:'database',web:'server',worker:'activity',scheduler:'clock'}[p.name])}<div><strong>${esc({database:'数据库',web:'媒体网站',worker:'队列处理',scheduler:'任务调度'}[p.name] || p.name)}</strong><small>${esc(p.name)} · PID ${p.pid}</small></div></div>${badge(p.state)}</div>`).join(''):'<p class="help">当前部署未提供进程状态；数据库连接正常。</p>'}</div></section></div><div class="grid-two"><section class="panel"><header class="panel-head"><h2>最近更新的图库</h2><a class="help" href="#galleries">查看全部 →</a></header>${table(['图库','素材数量','扫描状态'],data.recent_galleries.map(g=>[`<div class="table-label"><div class="folder-icon">${icon('folder')}</div><div><strong>${esc(g.name)}</strong><small>${date(g.updated_at)}</small></div></div>`,fmt(g.media_count),badge(g.scan_status)]))}</section><section class="panel"><header class="panel-head"><h2>最近动态</h2><a class="help" href="#audit">审计日志 →</a></header><div class="panel-body activity">${data.recent_logs.length?data.recent_logs.map(log=>`<div class="activity-item"><span class="activity-dot"></span><div><p>${esc(actionLabel(log.action))}</p><small>${esc(log.actor_email || '系统')} · ${date(log.created_at)}</small></div></div>`).join(''):'<p class="help">管理操作会记录在这里。</p>'}</div></section></div>`;
+  const failedJobs=Number(stats.failed_jobs)||0,pendingJobs=Number(stats.pending_jobs)||0,failedPreviews=Number(stats.failed_derivatives)||0;
+  const attentionCount=failedJobs+failedPreviews;
+  const statItems=[
+    ['users','用户',stats.users,`${fmt(stats.groups)} 个用户组`,'#users','用户管理'],
+    ['folder','图库',stats.galleries,`${fmt(stats.sources)} 个媒体目录`,'#galleries','图库管理'],
+    ['image','素材',stats.resources,`${fmt(failedPreviews)} 项预览待处理`,'#resources','媒体素材'],
+    ['activity','任务',stats.pending_jobs,`${fmt(failedJobs)} 条失败记录`,'#tasks','后台任务'],
+  ];
+  const attention=[
+    ['失败任务',failedJobs,'#tasks','扫描、处理或写入失败'],
+    ['队列待办',pendingJobs,'#tasks','等待处理或正在执行'],
+    ['失败预览',failedPreviews,'#resources?derivative_status=failed','需要重建预览的素材'],
+  ];
+  return pageHead('工作空间总览','查看当前连接的素材、任务与服务状态。',btn('打开媒体网站','open-site','','','external')+btn('刷新状态','refresh','','primary','refresh'))+
+  `<section class="attention${attentionCount?' attention-alert':''}" aria-labelledby="attention-title"><div class="attention-head"><div class="attention-title"><p class="eyebrow"><span></span>队列与异常</p><h2 id="attention-title">${attentionCount?`${fmt(attentionCount)} 项需要关注`:'无失败任务或预览'}</h2><p>${attentionCount?'先处理失败任务和未完成预览，避免影响前台浏览。':`${fmt(pendingJobs)} 项待处理`}</p></div><a class="button" href="#tasks">查看后台任务${icon('arrow')}</a></div><div class="attention-grid">${attention.map(([title,value,href,note])=>`<a class="attention-item" href="${href}" aria-label="${esc(`${title}：${fmt(value)}，${note}`)}"><span>${esc(title)}</span><strong>${fmt(value)}</strong><small>${esc(note)}</small></a>`).join('')}</div></section>`+
+  `<section class="stats" aria-label="快捷入口">${statItems.map(([glyph,title,value,foot,href,target])=>`<a class="stat" href="${href}" aria-label="${esc(`${target}：${title} ${fmt(value)}，${foot}`)}"><span class="stat-top"><span>${title}</span><span class="stat-icon">${icon(glyph)}</span></span><span class="stat-value">${fmt(value)}</span><span class="stat-foot">${icon('arrow')}<strong>${foot}</strong><span>${target}</span></span></a>`).join('')}</section>`+
+  `<div class="grid-two"><section class="panel daemon-card"><header class="panel-head"><h2>当前媒体服务</h2><span class="badge">已连接</span></header><div class="panel-body"><small>${esc(state.info?.name || connection.name)}</small><div class="daemon-address">${esc(connection.host)}<span class="muted">:${connection.port}</span></div><small>浏览器直连 · ${esc(connection.protocol.toUpperCase())} · 管理 API v1</small><dl class="daemon-meta"><div><dt>服务版本</dt><dd>v${esc(state.info?.version || '—')}</dd></div><div><dt>本次运行</dt><dd>${uptime?`${Math.max(1,Math.floor((Date.now()/1000-uptime)/60))} 分钟`:'—'}</dd></div><div><dt>存储可用空间</dt><dd>${bytes(data.runtime.storage_free_bytes)}</dd></div></dl></div></section><section class="panel"><header class="panel-head"><h2>运行服务</h2><small>${running} / ${processes.length} 正常运行</small></header><div class="panel-body services">${processes.length?processes.map(p=>`<div class="service"><div class="service-name">${icon({database:'database',web:'server',worker:'activity',scheduler:'clock'}[p.name])}<div><strong>${esc({database:'数据库',web:'媒体网站',worker:'队列处理',scheduler:'任务调度'}[p.name] || p.name)}</strong><small>${esc(p.name)} · PID ${p.pid}</small></div></div>${badge(p.state)}</div>`).join(''):'<p class="help">当前部署未提供进程状态；数据库连接正常。</p>'}</div></section></div><div class="grid-two"><section class="panel"><header class="panel-head"><h2>最近更新的图库</h2><a class="help" href="#galleries">查看全部 <span aria-hidden="true">→</span></a></header>${table(['图库','素材数量','扫描状态'],data.recent_galleries.map(g=>[`<div class="table-label"><div class="folder-icon">${icon('folder')}</div><div><strong>${esc(g.name)}</strong><small>${date(g.updated_at)}</small></div></div>`,fmt(g.media_count),badge(g.scan_status)]))}</section><section class="panel"><header class="panel-head"><h2>最近动态</h2><a class="help" href="#audit">审计日志 <span aria-hidden="true">→</span></a></header><div class="panel-body activity">${data.recent_logs.length?data.recent_logs.map(log=>`<div class="activity-item"><span class="activity-dot"></span><div><p>${esc(actionLabel(log.action))}</p><small>${esc(log.actor_email || '系统')} · ${date(log.created_at)}</small></div></div>`).join(''):'<p class="help">管理操作会记录在这里。</p>'}</div></section></div>`;
 }
 const actionLabel = action => ({'management.key_created':'创建了管理 API 密钥','admin.user_created':'创建了用户账号','admin.user_updated':'更新了用户信息','admin.user_deleted':'删除了用户账号','admin.user_password_reset':'重置了用户密码','user_group.saved':'保存了用户组权限','user_group.deleted':'删除了用户组','storage_source.saved':'保存了媒体目录','storage_source.scan':'发起了目录扫描','gallery.saved':'更新了图库','gallery.scan':'发起了图库扫描','gallery.scanned':'完成了图库扫描','management.key_revoked':'撤销了管理 API 密钥','database.backup_requested':'创建了数据库备份任务','database.backup_downloaded':'下载了数据库备份','database.backup_deleted':'删除了数据库备份','queue.restart_requested':'请求重启队列进程'}[action] || action);
 async function pageContent(){
@@ -421,7 +446,7 @@ async function pageContent(){
   const current=()=>renderTicket===state.ticket && renderActive===state.active;
   if(state.page==='connections')return connectionsPage();
   if(state.page==='settings')return settingsPage();
-  if(!active())return pageHead('连接媒体服务','Dashboard 已准备就绪。连接一个媒体服务后开始管理。')+empty('还没有连接媒体服务','输入服务地址和管理密钥即可开始。连接设置随时可以修改。',btn('返回连接页','disconnect','','primary','link'));
+  if(!active())return pageHead('连接媒体服务','控制台已准备就绪。连接一个媒体服务后开始管理。')+empty('还没有连接媒体服务','输入服务地址和管理密钥即可开始。连接设置随时可以修改。',btn('返回连接页','disconnect','','primary','link'));
   if(!state.info){
     const info=await api(`/api/connections/${state.active}/test`,'POST',{});
     if(!current())return '';
@@ -453,7 +478,7 @@ async function pageContent(){
     const data=await remote('sources');
     if(!current())return '';
     state.rows=data.data;state.sources=data.data;
-    return pageHead('媒体目录','登记 daemon 可以访问的目录，统一扫描已有文件和新上传素材。',btn('添加目录','new','','primary','plus'))+`<div class="info-card">${icon('server')}<div>目录路径属于 daemon 所在服务器。使用 NAS 时，先在该服务器挂载共享目录。<br>当前允许范围：<span class="mono">${esc(data.allowed_roots.join(' · '))}</span></div></div><section class="panel">${table(['媒体目录','可用状态','图库 / 素材','最近扫描','操作'],data.data.map(s=>[`<strong>${esc(s.name)}</strong><small class="mono">${esc(s.root_path)}</small>`,`${badge(s.is_enabled?'active':'disabled')} <span class="badge neutral">${s.is_read_only?'只读':'可写'}</span>`,`${fmt(s.galleries_count)} / ${fmt(s.media_resources_count)}`,`${badge(s.last_scan_status || 'pending')}<small>${date(s.last_scan_finished_at)}</small>`,`<div class="row-actions">${btn('检查','verify',s.id,'small')}${btn('扫描','scan',s.id,'small')}${btn('编辑','edit',s.id,'small')}${btn('移除','delete',s.id,'small danger')}</div>`]))}</section>`;
+    return pageHead('媒体目录','登记媒体服务可以访问的目录，统一扫描已有文件和新上传素材。',btn('添加目录','new','','primary','plus'))+`<div class="info-card">${icon('server')}<div>目录路径属于媒体服务所在服务器。使用 NAS 时，先在该服务器挂载共享目录。<br>当前允许范围：<span class="mono">${esc(data.allowed_roots.join(' · '))}</span></div></div><section class="panel">${table(['媒体目录','可用状态','图库 / 素材','最近扫描','操作'],data.data.map(s=>[`<strong>${esc(s.name)}</strong><small class="mono">${esc(s.root_path)}</small>`,`${badge(s.is_enabled?'active':'disabled')} <span class="badge neutral">${s.is_read_only?'只读':'可写'}</span>`,`${fmt(s.galleries_count)} / ${fmt(s.media_resources_count)}`,`${badge(s.last_scan_status || 'pending')}<small>${date(s.last_scan_finished_at)}</small>`,`<div class="row-actions">${btn('检查','verify',s.id,'small')}${btn('扫描','scan',s.id,'small')}${btn('编辑','edit',s.id,'small')}${btn('移除','delete',s.id,'small danger')}</div>`]))}</section>`;
   }
   if(state.page==='galleries'){
     const [data,sources]=await Promise.all([remote('galleries?'+query()),remote('sources')]);
@@ -462,7 +487,7 @@ async function pageContent(){
     state.rows=data.data;state.sources=sources.data;
     const rows=data.data.map(g=>[`<div class="gallery-cover-cell">${galleryCoverMarkup(g)}</div>`,`<div class="table-label"><div class="folder-icon">${icon('folder')}</div><div><strong>${esc(g.name)}</strong>${g.is_visible?'':' <span class="badge neutral">已隐藏</span>'}<small>${esc(g.relative_path || '根图库')}</small></div></div>${tagList(g.tags)}`,esc(g.storage_source?.name),fmt(g.media_resources_count),`${badge(g.scan_status)}<small>${date(g.last_scanned_at)}</small>`,`<div class="row-actions">${btn('管理封面','manage-cover',g.id,'small cover-action','image')}${btn('素材','browse',g.id,'small')}${btn('扫描','scan',g.id,'small')}${btn('重建预览','retry',g.id,'small')}${btn('编辑','edit',g.id,'small')}${btn('删除','delete',g.id,'small danger')}</div>`]);
     const body=!data.data.length&&hasFilters()?empty('没有符合筛选的图库','尝试调整筛选条件，或清除全部筛选后重新浏览。',btn('清除全部筛选','clear-filters','','small')):table(['封面','图库','媒体目录','素材数量','扫描状态','操作'],rows);
-    return pageHead('图库管理','管理自动发现和手动创建的图库，查看扫描结果、素材数量并直接管理封面。',btn('创建图库','new','','primary','plus'))+`<section class="panel">${searchBar('搜索图库名称、说明或标签',labeledFilter('标签',`<input name="tag" type="text" aria-label="标签（精确匹配）" placeholder="精确匹配标签" value="${esc(state.filters.tag || '')}">`)+labeledFilter('媒体目录',`<select name="source_id" aria-label="媒体目录筛选"><option value="">所有媒体目录</option>${sources.data.map(s=>`<option value="${s.id}" ${String(state.filters.source_id)===String(s.id)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`))}${activeFilterSummary(data)}${body}${pager(data)}</section>`;
+    return pageHead('图库管理','管理自动发现和手动创建的图库，查看扫描结果、素材数量并直接管理封面。',btn('创建图库','new','','primary','plus'))+`<section class="panel gallery-panel">${searchBar('搜索图库名称、说明或标签',labeledFilter('标签',`<input name="tag" type="text" aria-label="标签（精确匹配）" placeholder="精确匹配标签" value="${esc(state.filters.tag || '')}">`,true)+labeledFilter('媒体目录',`<select name="source_id" aria-label="媒体目录筛选"><option value="">所有媒体目录</option>${sources.data.map(s=>`<option value="${s.id}" ${String(state.filters.source_id)===String(s.id)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`))}${activeFilterSummary(data)}${body}${pager(data)}</section>`;
   }
   if(state.page==='resources'){
     const galleryLookup=state.filters.gallery_id?loadGalleryEntity(state.active,state.filters.gallery_id):null;
@@ -477,13 +502,13 @@ async function pageContent(){
       const gallery=m.gallery?.name || m.gallery?.relative_path || '未归属图库';
       const effectiveDate=dateOnly(m.shot_date || m.taken_at);
       // 选片公开信息；不展示 EXIF / 系统路径等原始元数据。
-      const publicMeta=[m.credit?`署名：${esc(m.credit)}`:'',m.venue?`地点：${esc(m.venue)}`:'',effectiveDate?`日期：${esc(effectiveDate)}`:''].filter(Boolean).join(' · ');
+      const publicMeta=[m.credit?`署名：${esc(m.credit)}`:'',`供稿人：${esc(m.uploader?.display_name || '未记录')}`,effectiveDate?`日期：${esc(effectiveDate)}`:''].filter(Boolean).join(' · ');
       const videoMeta=m.type==='video'?[durationText(m.duration_seconds),resolutionText(m)].filter(Boolean).join(' · '):'';
-      return `<article class="media-card"><div class="media-image">${m.thumbnail_url?`<img src="${esc(safeUrl(m.thumbnail_url))}" alt="${esc(m.title || m.original_name)}" loading="lazy" referrerpolicy="no-referrer">`:icon('image')}</div><div class="media-body"><h3 title="${esc(m.title || m.original_name)}">${esc(m.title || m.original_name)}</h3><div class="media-meta">${mediaTypeBadge(m.type)}<span class="gallery-identity">${icon('folder')}图库：${esc(gallery)}</span></div>${publicMeta?`<div class="media-meta">${publicMeta}</div>`:''}<small>${bytes(m.size_bytes)}${videoMeta?` · ${videoMeta}`:''}</small>${tags?`<div class="media-tags">${tags}</div>`:''}<div class="media-statuses">${badge(m.derivative_status || 'pending')} ${m.status==='archived'?badge('archived'):''}</div><div class="row-actions">${btn('编辑','edit',m.id,'small')}${btn('重建预览','retry',m.id,'small')}${btn('删除','delete',m.id,'small danger')}</div></div></article>`;
+      return `<article class="media-card"><div class="media-image">${m.thumbnail_url?`<img src="${esc(safeUrl(m.thumbnail_url))}" alt="${esc(m.title || m.original_name)}" loading="lazy" referrerpolicy="no-referrer">`:icon('image')}</div><div class="media-body"><h3 title="${esc(m.title || m.original_name)}">${esc(m.title || m.original_name)}</h3><div class="media-meta">${mediaTypeBadge(m.type)}<span class="gallery-identity">${icon('folder')}图库：${esc(gallery)}</span></div>${publicMeta?`<div class="media-meta">${publicMeta}</div>`:''}<small>${bytes(m.size_bytes)}${videoMeta?` · ${videoMeta}`:''}</small>${tags?`<div class="media-tags">${tags}</div>`:''}<div class="media-statuses">${badge(m.derivative_status || 'pending')} ${m.status==='archived'?badge('archived'):''}</div><div class="row-actions">${m.can_edit_metadata?btn('编辑','edit',m.id,'small'):btn('变更状态','archive-status',m.id,'small')}${btn('重建预览','retry',m.id,'small')}${btn('删除','delete',m.id,'small danger')}</div></div></article>`;
     }).join('');
-    const toolbar=searchBar('搜索标题、文件名、署名、地点、日期或标签',labeledFilter('标签',`<input name="tag" type="text" aria-label="精确标签" placeholder="精确匹配标签" value="${esc(state.filters.tag || '')}">`)+labeledFilter('类型',`<select name="type" aria-label="素材类型"><option value="">所有类型</option>${['image','video','other'].map(t=>`<option value="${t}" ${state.filters.type===t?'selected':''}>${mediaTypeLabels[t]}</option>`).join('')}</select>`)+labeledFilter('素材状态',`<select name="status" aria-label="素材状态"><option value="">所有状态</option>${['active','archived'].map(s=>`<option value="${s}" ${state.filters.status===s?'selected':''}>${resourceStatusLabels[s]}</option>`).join('')}</select>`)+entityFilterField('图库',{name:'gallery_id',value:state.filters.gallery_id || '',entity:'gallery',placeholder:'搜索图库名称',clearLabel:'清除图库筛选',listLabel:'图库筛选搜索结果'})+labeledFilter('预览',`<select name="derivative_status" aria-label="预览状态"><option value="">所有预览状态</option>${['ready','pending','failed','partial'].map(s=>`<option value="${s}" ${state.filters.derivative_status===s?'selected':''}>${labels[s]}</option>`).join('')}</select>`));
+    const toolbar=searchBar('搜索标题、文件名、署名、日期或标签',labeledFilter('标签',`<input name="tag" type="text" aria-label="精确标签" placeholder="精确匹配标签" value="${esc(state.filters.tag || '')}">`,true)+labeledFilter('类型',`<select name="type" aria-label="素材类型"><option value="">所有类型</option>${['image','video','other'].map(t=>`<option value="${t}" ${state.filters.type===t?'selected':''}>${mediaTypeLabels[t]}</option>`).join('')}</select>`)+labeledFilter('素材状态',`<select name="status" aria-label="素材状态"><option value="">所有状态</option>${['active','archived'].map(s=>`<option value="${s}" ${state.filters.status===s?'selected':''}>${resourceStatusLabels[s]}</option>`).join('')}</select>`)+entityFilterField('图库',{name:'gallery_id',value:state.filters.gallery_id || '',entity:'gallery',placeholder:'搜索图库名称',clearLabel:'清除图库筛选',listLabel:'图库筛选搜索结果'})+labeledFilter('预览',`<select name="derivative_status" aria-label="预览状态"><option value="">所有预览状态</option>${['ready','pending','failed','partial'].map(s=>`<option value="${s}" ${state.filters.derivative_status===s?'selected':''}>${labels[s]}</option>`).join('')}</select>`));
     const body=!data.data.length&&hasFilters()?empty('没有符合筛选的素材','尝试调整筛选条件，或清除全部筛选后重新浏览。',btn('清除全部筛选','clear-filters','','small')):`<section class="media-grid">${cards}</section>${!data.data.length?empty('暂无素材','选择其他筛选条件，或前往媒体目录发起扫描。'):''}`;
-    return pageHead('媒体素材','浏览与管理素材索引；缩略图直接从 daemon 加载。',btn('打开媒体网站','open-site','','','external'))+`<section class="panel picker-panel">${toolbar}${activeFilterSummary(data)}</section><br>${body}${pager(data)}`;
+    return pageHead('媒体素材','浏览与管理素材索引；缩略图直接从媒体服务加载。',btn('打开媒体网站','open-site','','','external'))+`<section class="panel picker-panel">${toolbar}${activeFilterSummary(data)}</section><br>${body}${pager(data)}`;
   }
   if(state.page==='tasks'){
     const data=await remote('tasks');
@@ -496,14 +521,14 @@ async function pageContent(){
     if(!current())return '';
     if(reconcilePage(data,current))return '';
     state.rows=data.data;
-    return pageHead('审计日志','查看 daemon 上发生的管理操作与业务事件。')+`<section class="panel"><form class="toolbar" id="search-form"><input name="action" aria-label="操作筛选" placeholder="操作名称，例如 database.backup" value="${esc(state.filters.action || '')}"><input name="actor" aria-label="操作者筛选" placeholder="操作者邮箱" value="${esc(state.filters.actor || '')}"><button class="button small">查询</button></form>${activeFilterSummary(data)}${table(['时间','操作','操作者','目标','来源 IP'],data.data.map(l=>[date(l.created_at),`<strong>${esc(actionLabel(l.action))}</strong><small class="mono">${esc(l.action)}</small>`,esc(l.actor_email || '系统'),`${esc(l.target_type || '—')}<small>#${esc(l.target_id || '—')}</small>`,`<span class="mono">${esc(l.ip || '—')}</span>`]))}${pager(data)}</section>`;
+    return pageHead('审计日志','查看媒体服务上发生的管理操作与业务事件。')+`<section class="panel"><form class="toolbar" id="search-form"><input name="action" aria-label="操作筛选" placeholder="操作名称，例如 database.backup" value="${esc(state.filters.action || '')}"><input name="actor" aria-label="操作者筛选" placeholder="操作者邮箱" value="${esc(state.filters.actor || '')}"><button class="button small">查询</button></form>${activeFilterSummary(data)}${table(['时间','操作','操作者','目标','来源 IP'],data.data.map(l=>[date(l.created_at),`<strong>${esc(actionLabel(l.action))}</strong><small class="mono">${esc(l.action)}</small>`,esc(l.actor_email || '系统'),`${esc(l.target_type || '—')}<small>#${esc(l.target_id || '—')}</small>`,`<span class="mono">${esc(l.ip || '—')}</span>`]))}${pager(data)}</section>`;
   }
   if(state.page==='backups'){
     const data=await remote('backups?'+query());
     if(!current())return '';
     if(reconcilePage(data,current))return '';
     state.rows=data.data;
-    return pageHead('数据库备份','在 daemon 上创建一致性备份，完成后下载到本地保存。',btn('创建数据库备份','backup','','primary','plus'))+`<div class="info-card">${icon('shield')}<div>备份格式为 MariaDB SQL 压缩文件，包含数据库中的用户、权限和媒体索引。<br>照片原件、预览文件及应用密钥不包含在内，请单独备份。备份文件包含敏感数据，请妥善保存。</div></div><section class="panel">${table(['创建时间','状态','文件大小','完成时间','操作'],data.data.map(b=>[`${date(b.created_at)}<small class="mono">${esc(b.id.slice(0,8))}</small>`,`${badge(b.status)}${b.error?`<small>${esc(b.error)}</small>`:''}`,bytes(b.size_bytes),date(b.finished_at),`<div class="row-actions">${b.status==='completed'?`${btn('下载','download-backup',b.id,'small','download')}`:''}${!['pending','running'].includes(b.status)?btn('删除','delete',b.id,'small danger'):''}</div>`]))}${pager(data)}</section>`;
+    return pageHead('数据库备份','在媒体服务上创建一致性备份，完成后下载到本地保存。',btn('创建数据库备份','backup','','primary','plus'))+`<div class="info-card">${icon('shield')}<div>备份格式为 MariaDB SQL 压缩文件，包含数据库中的用户、权限和媒体索引。<br>照片原件、预览文件及应用密钥不包含在内，请单独备份。备份文件包含敏感数据，请妥善保存。</div></div><section class="panel">${table(['创建时间','状态','文件大小','完成时间','操作'],data.data.map(b=>[`${date(b.created_at)}<small class="mono">${esc(b.id.slice(0,8))}</small>`,`${badge(b.status)}${b.error?`<small>${esc(b.error)}</small>`:''}`,bytes(b.size_bytes),date(b.finished_at),`<div class="row-actions">${b.status==='completed'?`${btn('下载','download-backup',b.id,'small','download')}`:''}${!['pending','running'].includes(b.status)?btn('删除','delete',b.id,'small danger'):''}</div>`]))}${pager(data)}</section>`;
   }
 
 }
@@ -518,8 +543,8 @@ function mailPage(data){
     {name:'from_name',label:'发件人名称',required:true,full:true,max:100},
     {name:'enabled',label:'启用邮件发送',type:'check',full:true},
     {name:'clear_password',label:'清除已保存的 SMTP 授权信息',type:'check',full:true}];
-  return pageHead('邮件服务','配置当前 daemon 的发信服务，用于注册验证码和密码重置。')+
-    `<div class="info-card">${icon('mail')}<div>${data.enabled?'已保存发信设置，请通过测试邮件确认投递正常。':'当前尚未启用真实邮件发送，注册验证码不会送达邮箱。'}<br>授权信息加密保存在 daemon，保存后不会回显，也不会写入操作审计。</div></div>`+
+  return pageHead('邮件服务','配置当前媒体服务的发信服务，用于注册验证码和密码重置。')+
+    `<div class="info-card">${icon('mail')}<div>${data.enabled?'已保存发信设置，请通过测试邮件确认投递正常。':'当前尚未启用真实邮件发送，注册验证码不会送达邮箱。'}<br>授权信息加密保存在媒体服务，保存后不会回显，也不会写入操作审计。</div></div>`+
     `<div class="grid-two"><section class="panel"><header class="panel-head"><h2>发信设置</h2>${badge(data.enabled?'active':'disabled')}</header><form class="panel-body" id="mail-form"><div class="form-grid">${fields.map(f=>field(f,data[f.name] ?? '')).join('')}</div><div class="form-actions"><button class="button primary" type="submit">保存发信设置</button></div></form></section>`+
     `<section class="panel"><header class="panel-head"><h2>发送测试邮件</h2></header><form class="panel-body" id="mail-test-form"><p class="help">先保存左侧配置，再填写你可以接收邮件的地址。发送成功代表邮件服务器已接受，请同时检查收件箱和垃圾箱。</p><br><label class="field">收件邮箱<input name="recipient" type="email" required maxlength="255" placeholder="填写你的收件邮箱"></label><div class="form-actions"><button class="button primary" type="submit" ${data.enabled?'':'disabled'}>发送测试邮件</button></div><div id="mail-test-result" role="status"></div></form></section></div>`;
 }
@@ -590,8 +615,8 @@ async function editEntity(id){
     const groups=await remote('groups');state.groups=groups.data;
     fields=[{name:'display_name',label:'显示名',required:true,max:50},{name:'real_name',label:'真实姓名',max:50},{name:'email',label:'邮箱',type:'email',required:true,full:true,max:255},{name:'role',label:'角色',options:['normal_user','propaganda_member','wechat_editor_teacher','system_admin'].map(r=>[r,labels[r]]),default:'normal_user'},{name:'status',label:'账号状态',options:['active','disabled','pending_activation','pending_email_verification'].map(r=>[r,labels[r]]),default:'active'},{name:'user_group_id',label:'所属用户组',options:[['','角色默认权限'],...groups.data.map(g=>[g.id,g.name])],full:true},{name:'password',label:row?'新密码（留空不修改）':'初始密码',type:'password',required:!row,full:true,help:'至少 8 个字符，最多 72 个 UTF-8 字节。'}];
   }
-  if(kind==='groups')fields=[{name:'name',label:'用户组名称',required:true,full:true,max:60},{name:'description',label:'说明',full:true,max:255},{name:'download_limit_per_day',label:'每日下载限额',type:'number',default:0,help:'0 表示不限额。'},{name:'ip_restriction',label:'允许访问的 IP / CIDR',placeholder:'留空不限制',max:255},{name:'is_registration_default',label:'设为新注册用户默认组',type:'check',full:true},...Object.entries({can_browse:'浏览与检索',can_preview:'查看水印预览',can_download_watermarked:'下载水印图',can_download_original:'下载原图',can_upload:'上传素材',can_manage_media:'管理全部素材'}).map(([name,label])=>({name,label,type:'check'}))];
-  if(kind==='sources'){values={...values,is_writable:row?!row.is_read_only:true};fields=[{name:'name',label:'媒体目录名称',required:true,full:true,max:120},{name:'root_path',label:'daemon 内的目录路径',required:true,full:true,placeholder:'/data/visionsy/managed',max:1024,help:'NAS 需先在 daemon 主机完成挂载。此处不使用 Dashboard 主机路径。'},{name:'is_enabled',label:'启用媒体目录',type:'check',default:true},{name:'is_writable',label:'允许上传与写入',type:'check',default:true},{name:'scan_recursive',label:'递归扫描子目录',type:'check',default:true}];}
+  if(kind==='groups')fields=[{name:'name',label:'用户组名称',required:true,full:true,max:60},{name:'description',label:'说明',full:true,max:255},{name:'download_limit_per_day',label:'每日下载限额',type:'number',default:0,help:'0 表示不限额。'},{name:'ip_restriction',label:'允许访问的 IP / CIDR',placeholder:'留空不限制',max:255},{name:'is_registration_default',label:'设为新注册用户默认组',type:'check',full:true},...Object.entries({can_browse:'浏览与检索',can_preview:'查看水印预览',can_download_watermarked:'下载水印图',can_download_original:'下载原图',can_upload:'上传素材',can_manage_media:'归档、恢复及删除全部素材'}).map(([name,label])=>({name,label,type:'check'}))];
+  if(kind==='sources'){values={...values,is_writable:row?!row.is_read_only:true};fields=[{name:'name',label:'媒体目录名称',required:true,full:true,max:120},{name:'root_path',label:'媒体服务所在服务器上的目录路径',required:true,full:true,placeholder:'/data/visionsy/managed',max:1024,help:'NAS 需先在媒体服务所在主机完成挂载。此处不使用本控制台主机的路径。'},{name:'is_enabled',label:'启用媒体目录',type:'check',default:true},{name:'is_writable',label:'允许上传与写入',type:'check',default:true},{name:'scan_recursive',label:'递归扫描子目录',type:'check',default:true}];}
   if(kind==='galleries'){
     if(!state.sources.length)state.sources=(await remote('sources')).data;
     fields=[...(!row?[{name:'storage_source_id',label:'媒体目录',required:true,full:true,options:state.sources.filter(s=>!s.is_read_only).map(s=>[s.id,s.name])},{name:'folder_name',label:'目录名称',required:true,full:true,max:255,help:'在媒体目录下创建新文件夹，不支持 preview、_visionsy 等保留名称。'}]:[]),{name:'name',label:'图库显示名称',required:true,full:true,max:255},{name:'description',label:'说明',type:'textarea',full:true},{name:'tags',label:'标签',type:'tags',full:true},{name:'event_started_at',label:'活动开始日期',type:'date'},{name:'event_ended_at',label:'活动结束日期',type:'date'},...(row?[{name:'cover_media_resource_id',label:'封面素材',type:'entity',entity:'cover',galleryId:row.id,emptyLabel:'不设置封面',full:true,placeholder:'搜索当前图库中的素材',help:'仅可选用当前图库中状态正常且已有预览的素材；留空表示不设置封面。'}]:[]),{name:'is_visible',label:'向普通用户展示图库',type:'check',default:true,full:true}];
@@ -599,10 +624,11 @@ async function editEntity(id){
   }
   if(kind==='resources'){
     values={...values,shot_date:dateOnly(values.shot_date)};
-    fields=[{name:'title',label:'标题',required:true,full:true,max:120},{name:'credit',label:'署名',max:60,placeholder:'实际拍摄者，例如：摄影社 李明',help:'上传账号不一定是摄影师，请填写实际拍摄者。'},{name:'venue',label:'活动地点',max:80,placeholder:'例如：东操场',help:'请填写活动或拍摄地点，勿填写私人住址。'},{name:'shot_date',label:'校正拍摄日期',type:'date',help:'留空则使用文件中的拍摄时间。'},{name:'description',label:'说明',type:'textarea',full:true},{name:'tags',label:'标签',type:'tags',full:true},{name:'status',label:'素材状态',options:[['active','正常'],['archived','已归档']]}];
+    fields=values.can_edit_metadata?[{name:'title',label:'标题',required:true,full:true,max:120},{name:'credit',label:'署名',max:60,placeholder:'实际拍摄者，例如：摄影社 李明',help:'上传账号不一定是摄影师，请填写实际拍摄者。'},{name:'shot_date',label:'校正拍摄日期',type:'date',help:'留空则使用文件中的拍摄时间。'},{name:'description',label:'说明',type:'textarea',full:true},{name:'tags',label:'标签',type:'tags',full:true},{name:'status',label:'素材状态',options:[['active','正常'],['archived','已归档']]}]:[{name:'status',label:'素材状态',options:[['active','正常'],['archived','已归档']]}];
   }
   const title={users:'用户',groups:'用户组',sources:'媒体目录',galleries:'图库',resources:'素材'}[kind];
-  modal(`${row?'编辑':'创建'}${title}`,'修改将由当前连接的 daemon 校验并执行。',fields,values,async data=>{
+  const statusOnly=kind==='resources' && !values.can_edit_metadata;
+  modal(statusOnly?'变更素材状态':`${row?'编辑':'创建'}${title}`,statusOnly?'只有供稿人可以修改素材信息。':'修改将由当前连接的媒体服务校验并执行。',fields,values,async data=>{
     const daemon=state.active;
     const saved=await remote(kind+(row?`/${row.id}`:''),row?'PUT':'POST',data);
     if(kind==='galleries')rememberSavedGallery(daemon,saved?.data,row?.id);
@@ -634,7 +660,7 @@ function galleryCoverDialog(gallery,context={}){
   const pickerId=nextEntityPickerId();
   const note=mode==='fallback'?'当前手选封面已不可用，系统正在显示自动代用封面。请重新选择素材，或恢复自动封面。':mode==='auto'?'当前封面由系统自动生成；选择素材并保存后会切换为手选封面。':mode==='empty'?'当前图库还没有可用封面。你可以选择一个手选素材，或继续使用自动模式。':'';
   dialog.dataset.cover='1';
-  dialog.innerHTML=`<header class="dialog-head"><div><div class="eyebrow">GALLERY COVER</div><h2 id="dialog-title">管理封面</h2></div><button class="icon-btn" data-action="close" type="button" aria-label="关闭">${icon('close')}</button></header><form class="dialog-body" id="cover-form"><p class="dialog-subtitle">为「${esc(name)}」查看当前封面、搜索并预览本图库可用的照片或视频海报，或一键恢复自动封面。</p><section class="cover-dialog-section"><h3>当前封面</h3><div class="cover-dialog-current">${galleryCoverMarkup(gallery,{large:true})}</div>${note?`<div class="cover-dialog-note">${esc(note)}</div>`:''}</section><section class="cover-dialog-section"><h3>选择手选封面</h3><label class="cover-dialog-label" for="${esc(pickerId)}">封面素材</label>${entityPickerMarkup({id:pickerId,name:'cover_media_resource_id',value:currentManualId,entity:'cover',galleryId,placeholder:'搜索本图库中的照片或视频海报',clearLabel:'清除封面素材',listLabel:'封面素材搜索结果',emptyLabel:''})}<p class="help">仅可选用当前图库中状态正常、文件未丢失且已有缩略图的素材；视频使用海报预览。已归档、文件丢失或没有预览的素材不会入选。</p></section><div id="cover-message" role="status"></div><div class="form-actions cover-dialog-actions"><button type="button" class="button" id="cover-auto" title="使用系统自动生成的封面">${icon('refresh')}恢复自动封面</button><button type="button" class="button" data-action="close">取消</button><button type="submit" class="button primary">保存手选封面</button></div></form>`;
+  dialog.innerHTML=`<header class="dialog-head"><div><div class="eyebrow">图库封面</div><h2 id="dialog-title">管理封面</h2></div><button class="icon-btn" data-action="close" type="button" aria-label="关闭">${icon('close')}</button></header><form class="dialog-body" id="cover-form"><p class="dialog-subtitle">为「${esc(name)}」查看当前封面、搜索并预览本图库可用的照片或视频海报，或一键恢复自动封面。</p><section class="cover-dialog-section"><h3>当前封面</h3><div class="cover-dialog-current">${galleryCoverMarkup(gallery,{large:true})}</div>${note?`<div class="cover-dialog-note">${esc(note)}</div>`:''}</section><section class="cover-dialog-section"><h3>选择手选封面</h3><label class="cover-dialog-label" for="${esc(pickerId)}">封面素材</label>${entityPickerMarkup({id:pickerId,name:'cover_media_resource_id',value:currentManualId,entity:'cover',galleryId,placeholder:'搜索本图库中的照片或视频海报',clearLabel:'清除封面素材',listLabel:'封面素材搜索结果',emptyLabel:''})}<p class="help">仅可选用当前图库中状态正常、文件未丢失且已有缩略图的素材；视频使用海报预览。已归档、文件丢失或没有预览的素材不会入选。</p></section><div id="cover-message" role="status"></div><div class="form-actions cover-dialog-actions"><button type="button" class="button" id="cover-auto" title="使用系统自动生成的封面">${icon('refresh')}恢复自动封面</button><button type="button" class="button" data-action="close">取消</button><button type="submit" class="button primary">保存手选封面</button></div></form>`;
   dialog.addEventListener('close',()=>{delete dialog.dataset.cover;},{once:true});
   mountEntityPickers(dialog);
   const form=$('#cover-form'),submitButton=form.querySelector('[type=submit]'),autoButton=$('#cover-auto');
@@ -677,7 +703,7 @@ async function manageGalleryCover(id){
     const result=await client.remote(daemon,`galleries/${encodeURIComponent(id)}`,'GET');
     if(result?.data)gallery={...row,...result.data};
   }catch{}
-  if(daemon!==state.active)throw new Error('当前 daemon 已切换，请重新打开封面管理。');
+  if(daemon!==state.active)throw new Error('当前媒体服务已切换，请重新打开封面管理。');
   if(state.page!=='galleries')return;
   galleryCoverDialog(gallery,{daemon,fallback:row});
 }
@@ -689,7 +715,10 @@ async function route(rebuild=false,poll=false){
   if(location.hash.slice(1).split('?')[0]==='keys'){location.replace('#connections');return;}
   const parsed=parseHash(location.hash),canonical=serializeHash(parsed.page,parsed.filters);
   if(location.hash && location.hash!==canonical)history.replaceState(null,'',canonical);
-  if(parsed.page!==state.page)rebuild=true;
+  if(parsed.page!==state.page){
+    rebuild=true;
+    if(smallScreen.matches)window.scrollTo(0,0);
+  }
   state.page=parsed.page;state.q=parsed.filters.q || '';state.index=parsed.filters.page || 1;
   const filters={...parsed.filters};delete filters.q;delete filters.page;state.filters=filters;
   if(rebuild || !$('#view'))shell();
@@ -700,7 +729,7 @@ async function route(rebuild=false,poll=false){
     $('#view').innerHTML=content;bindSearch();mountEntityPickers($('#view'));if(state.page==='mail')bindMail();
   }catch(error){
     if(ticket!==state.ticket)return;state.info=null;state.online=false;
-    $('#view').innerHTML=pageHead('暂时无法读取 daemon','控制台仍然可用，你可以检查连接或切换到其他媒体服务。')+`<div class="error-panel"><h2>连接或请求未完成</h2><p>${esc(error.message)}</p><div class="head-buttons">${btn('重新连接','refresh','','primary','refresh')}${btn('编辑连接','edit-connection',state.active,'','edit')}<a class="button" href="#connections">管理连接</a></div></div>`;
+    $('#view').innerHTML=pageHead('暂时无法读取媒体服务','控制台仍然可用，你可以检查连接或切换到其他媒体服务。')+`<div class="error-panel"><h2>连接或请求未完成</h2><p>${esc(error.message)}</p><div class="head-buttons">${btn('重新连接','refresh','','primary','refresh')}${btn('编辑连接','edit-connection',state.active,'','edit')}<a class="button" href="#connections">管理连接</a></div></div>`;
   }
 }
 function loadConnections(){
@@ -751,16 +780,16 @@ document.addEventListener('click',async event=>{
     if(action==='activate'){await client.activate(id);loadConnections();state.info=null;return route(true);}
     if(action==='test-connection'){const info=await api(`/api/connections/${id}/test`,'POST',{});toast(`连接成功 · ${info.name} · v${info.version} · ${info.latency_ms} ms`);return;}
     if(action==='delete-connection')return confirmAction('移除连接','只删除本控制台保存的连接配置，不修改媒体服务或媒体文件。',async()=>{await api(`/api/connections/${id}`,'DELETE',{});loadConnections();state.info=null;if(state.session.authenticated)shell();else showConnect();});
-    if(action==='new' || action==='edit')return await editEntity(id);
+    if(action==='new' || action==='edit' || action==='archive-status')return await editEntity(id);
     if(action==='manage-cover')return await manageGalleryCover(id);
     if(action==='browse'){return navigate('resources',{gallery_id:id});}
     if(action==='scan' || action==='verify'){const result=await remote(`${state.page}/${id}/${action}`,'POST',{});toast(result.message);return await route();}
     if(action==='retry'){toast((await remote(`${state.page}/${id}/retry-derivatives`,'POST',{})).message);return await route();}
-    if(action==='retry-failed' || action==='forget-failed'){const suffix=action==='retry-failed'?'retry':'forget';return confirmAction(suffix==='retry'?'重新执行任务':'删除失败记录',suffix==='retry'?'任务将重新加入 daemon 队列。':'只删除失败记录，不撤销任务已产生的结果。',async()=>{toast((await remote(`tasks/${id}/${suffix}`,'POST',{})).message);});}
-    if(action==='restart-worker')return confirmAction('重启队列进程','正在运行的任务完成后，队列进程会退出并由 daemon 重新启动。',async()=>{toast((await remote('worker/restart','POST',{})).message);});
+    if(action==='retry-failed' || action==='forget-failed'){const suffix=action==='retry-failed'?'retry':'forget';return confirmAction(suffix==='retry'?'重新执行任务':'删除失败记录',suffix==='retry'?'任务将重新加入媒体服务队列。':'只删除失败记录，不撤销任务已产生的结果。',async()=>{toast((await remote(`tasks/${id}/${suffix}`,'POST',{})).message);});}
+    if(action==='restart-worker')return confirmAction('重启队列进程','正在运行的任务完成后，队列进程会退出并由媒体服务重新启动。',async()=>{toast((await remote('worker/restart','POST',{})).message);});
     if(action==='download-backup'){await client.download(state.active,id);return;}
     if(action==='backup'){toast((await remote('backups','POST',{})).message);return await route();}
-    if(action==='reset')return modal('重置媒体网站用户密码','新密码由 daemon 保存，密码不会写入审计日志。',[{name:'password',label:'新密码',type:'password',required:true,full:true}],{},async data=>{toast((await remote(`users/${id}/reset-password`,'POST',data)).message);});
+    if(action==='reset')return modal('重置媒体网站用户密码','新密码由媒体服务保存，密码不会写入审计日志。',[{name:'password',label:'新密码',type:'password',required:true,full:true}],{},async data=>{toast((await remote(`users/${id}/reset-password`,'POST',data)).message);});
     if(action==='delete'){
       const descriptions={users:'删除账号后无法登录。当前连接管理员及最后一名管理员受到保护。',groups:'组内用户将回退到角色默认权限。',sources:'仅移除空目录的登记记录，不删除磁盘文件；有图库或素材的目录无法移除。',galleries:'仅删除空图库记录，不删除磁盘目录。扫描仍启用时，目录可能再次被发现。',resources:'将删除素材及其文件。此操作不可撤销，请确认已经备份。',backups:'永久删除此备份文件，不影响正在运行的数据库。'};
       const deletePage=state.page;
@@ -769,13 +798,23 @@ document.addEventListener('click',async event=>{
   }catch(error){toast(error.message,true);}finally{button.disabled=false;}
 });
 // A signed thumbnail can expire or the daemon can go offline after the page
-// rendered. Drop the broken image so the tile's friendly placeholder shows.
+// rendered. Drop the broken image so the gallery tile or media card shows its
+// local placeholder instead of a browser broken-image icon.
 document.addEventListener('error',event=>{
   const image=event.target;
-  if(!(image instanceof HTMLImageElement) || !image.matches('[data-gallery-cover-image]'))return;
-  const tile=image.closest('[data-cover-tile]');
-  if(tile){tile.dataset.coverBroken='1';tile.title='封面预览加载失败';}
-  image.remove();
+  if(!(image instanceof HTMLImageElement))return;
+  if(image.matches('[data-gallery-cover-image]')){
+    const tile=image.closest('[data-cover-tile]');
+    if(tile){tile.dataset.coverBroken='1';tile.title='封面预览加载失败';}
+    image.remove();
+    return;
+  }
+  if(image.matches('.media-card .media-image img')){
+    const frame=image.closest('.media-image');
+    if(!frame)return;
+    frame.innerHTML=`${icon('image')}<span>预览暂不可用</span>`;
+    frame.title='预览暂不可用';
+  }
 },true);
 window.addEventListener('resize',fitSidebar);
 window.addEventListener('hashchange',()=>{if(location.hash==='#main')return;route();});

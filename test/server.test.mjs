@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { createDashboard } from '../server.mjs';
 
 test('static server keeps the direct-connect CSP and exposes no account or API backend', async t => {
@@ -14,6 +15,38 @@ test('static server keeps the direct-connect CSP and exposes no account or API b
     const response = await fetch(base + path);
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get('set-cookie'), null, path);
+  }
+
+  const hero = await fetch(base + '/campus.webp');
+  assert.equal(hero.status, 200, '/campus.webp');
+  assert.equal(hero.headers.get('content-type'), 'image/webp', '/campus.webp must use the image/webp MIME type');
+  assert.equal(hero.headers.get('set-cookie'), null, '/campus.webp');
+
+  const pageUrl = new URL(base + '/index.html');
+  const html = await (await fetch(pageUrl)).text();
+  const stylesheetHrefs = [...html.matchAll(/<link\b[^>]*>/gi)]
+    .filter(([tag]) => /\brel\s*=\s*["']?[^"'>]*\bstylesheet\b/i.test(tag))
+    .map(([tag]) => tag.match(/\bhref\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i))
+    .filter(Boolean)
+    .map(match => match[1] || match[2] || match[3]);
+  assert.ok(stylesheetHrefs.length > 0, 'index.html must reference at least one stylesheet');
+  let localStylesheets = 0;
+  for (const href of stylesheetHrefs) {
+    const url = new URL(href, pageUrl);
+    if (url.origin !== pageUrl.origin) continue;
+    localStylesheets += 1;
+    const response = await fetch(url);
+    assert.equal(response.status, 200, `Referenced stylesheet must be served: ${href}`);
+    assert.match(response.headers.get('content-type') || '', /^text\/css\b/i, `Referenced stylesheet content type: ${href}`);
+  }
+  assert.ok(localStylesheets > 0, 'index.html must reference at least one same-origin stylesheet');
+
+  const edition = await fetch(base + '/edition.css');
+  if (existsSync(new URL('../public/edition.css', import.meta.url))) {
+    assert.equal(edition.status, 200, '/edition.css');
+    assert.match(edition.headers.get('content-type') || '', /^text\/css\b/i, '/edition.css content type');
+  } else {
+    assert.equal(edition.status, 404, 'A missing /edition.css must be 404, not 500');
   }
 
   const page = await fetch(base + '/');

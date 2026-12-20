@@ -33,6 +33,40 @@ try {
     for (const i of await imgs.all()) await i.evaluate((e) => e.decode());
     if (count === 1) assert.ok((await imgs.first().getAttribute('src')).endsWith('/' + m.id + '/thumb'));
   }
+  async function assertCompactListCover(width, height, label) {
+    await p.setViewportSize({ width, height });
+    const cover = p.locator('.gallery-cover[data-cover-count="4"]').first();
+    await cover.waitFor();
+    const imgs = cover.locator('img');
+    assert.equal(await imgs.count(), 4, label + ': list must show four real cover images');
+    const frame = await cover.boundingBox();
+    assert.ok(frame, label + ': cover frame must have a layout box');
+    assert.ok(frame.width > 0 && frame.height > 0, label + ': cover frame must not collapse');
+    assert.ok(
+      frame.width <= 180 && frame.height <= 180,
+      label + ': cover frame ' + frame.width + 'x' + frame.height + ' exceeds the compact bound',
+    );
+    assert.ok(
+      frame.width >= 80 && frame.height >= 60,
+      label + ': cover frame ' + frame.width + 'x' + frame.height + ' is unreasonably small',
+    );
+    const boxes = await imgs.all();
+    for (let i = 0; i < boxes.length; i++) {
+      const image = await boxes[i].boundingBox();
+      assert.ok(image, label + ': cover image ' + (i + 1) + ' must have a layout box');
+      assert.ok(
+        image.width > 0 && image.height > 0,
+        label + ': cover image ' + (i + 1) + ' must not collapse',
+      );
+      assert.ok(
+        image.x >= frame.x - 1 &&
+          image.y >= frame.y - 1 &&
+          image.x + image.width <= frame.x + frame.width + 1 &&
+          image.y + image.height <= frame.y + frame.height + 1,
+        label + ': cover image ' + (i + 1) + ' escapes the compact cover frame',
+      );
+    }
+  }
   await visibleCover(4);
   await p.goto(c.dashboard_url);
   await unlock(p);
@@ -45,6 +79,11 @@ try {
     .locator('.gallery-cover[data-cover-count="4"] img')
     .first()
     .evaluate((e) => e.decode());
+  const originalViewport = p.viewportSize() || { width: 1280, height: 820 };
+  await assertCompactListCover(1382, 820, 'desktop 1382px');
+  await assertCompactListCover(390, 820, 'mobile 390px');
+  await p.setViewportSize(originalViewport);
+  assert.deepEqual(p.viewportSize(), originalViewport);
   await open.click();
   const dialog = p.locator('#cover-form');
   await dialog.waitFor().catch(async (e) => {

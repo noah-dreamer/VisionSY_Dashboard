@@ -20,7 +20,7 @@ VisionSY 的独立管理组件，与 [VisionSY_Daemon](https://github.com/noah-d
 
 先升级 Daemon，再升级 Dashboard。新版面板检查管理 API 的 `library_ux_v2` 能力。连接到旧版时，图库和素材页会给出升级提示。服务更新后点「重新检查服务版本」即可，其他管理页面仍可访问。
 
-素材可以按手工署名、活动地点、拍摄日期（如 `2026-10-08`）查找。拍摄日期以手工校正值优先，缺省采用文件拍摄时间。自动图库封面取最近入库的可用照片和视频海报，满四张拼图，数量不足时用最新一张。在「图库管理」点「管理封面」可手选或恢复自动。手选素材不可用时会回退。
+仅供稿账号可修改素材信息，管理人员可单独变更归档状态。素材可以按手工署名、拍摄日期（如 `2026-10-08`）查找。拍摄日期以手工校正值优先，缺省采用文件拍摄时间。自动图库封面取最近入库的可用照片和视频海报，满四张拼图，数量不足时用最新一张。在「图库管理」点「管理封面」可手选或恢复自动。手选素材不可用时会回退。
 
 ## 静态运行与部署
 
@@ -70,3 +70,17 @@ PLAYWRIGHT_MODULE=/path/to/playwright-core/index.mjs node test/layout.browser.mj
 - `storage-outage.browser.mjs`、`smb-recovery.browser.mjs`：可读空底目录、实际本机 CIFS 重挂、任务重试、重建预览/下载。共享必须是专用测试服务，不可指向真实 NAS。重试/忘记任务只选择本轮创建的明确 UUID。
 - `persistence.browser.mjs` 检查同一浏览器实际重启 Daemon 后的会话/数据及 worker 重启。
 - `recovery.browser.mjs`：显式 `VISIONSY_RECOVERY_DIR`，snapshot/verify；`VISIONSY_RECOVERY_FIXTURES=1` 另覆盖公开 RAW 和合成视频。先按手册准备独立卷及完整备份，不直接对现有服务导入 SQL。
+
+### 校园影像界面回归
+
+准备独立的本机自动化实例及已生成预览的照片。在测试凭据文件中提供原生管理员与面板连接信息，设置 `PLAYWRIGHT_MODULE` 和 `VISIONSY_QUALITY_RESOURCE_ID`（照片编号）。测试命令如下。
+
+```bash
+node test/edition.browser.mjs
+node test/native-layout.browser.mjs
+node test/layout.browser.mjs
+```
+
+第一项通过实际登录检查首页检索、键盘聚焦和大图查看，退出大图应恢复焦点且不触发原图下载。手机首页使用独立访客会话。第二项检查登录弹窗与键盘操作。第三项覆盖管理面板的桌面侧栏和手机导航。单独运行图库封面写入回归前，确认选中的是独立质检图库。集中切换多个页面时，缩略图请求可能达到服务端每分钟限额，建议将封面回归与布局巡检错开。
+
+`public/campus.webp` 为配套 Daemon 中已有的校园实景。保留原文件透明度，连接页用 SVG 滤镜呈现。发布静态文件时应包含该图及 `edition.css`。

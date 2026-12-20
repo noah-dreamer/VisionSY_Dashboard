@@ -1,32 +1,43 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="VisionSY 独立媒体管理控制台。连接 daemon，管理用户、图库、任务和数据库备份。">
-  <title>VisionSY Dashboard · 媒体管理控制台</title>
-  <link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/style.css">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="VisionSY 校园影像管理台。浏览器直连媒体服务，管理用户、图库、素材和后台任务。">
+  <meta name="theme-color" content="#172638">
+  <title>VisionSY · 校园影像管理台</title>
+  <link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/edition.css"><link rel="stylesheet" href="/workspace.css">
   <link rel="modulepreload" href="/client.js">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">跳转到主要内容</a>
+  <svg class="campus-print-defs" aria-hidden="true" focusable="false" width="0" height="0">
+    <defs>
+      <filter id="campus-print">
+        <feComponentTransfer>
+          <feFuncA type="linear" slope="4.9"/>
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
   <div id="app">
-    <div class="auth-layout" id="startup-shell" aria-busy="true">
-      <section class="auth-art">
-        <div class="brand"><img src="/logo.png" alt=""><div><strong>VisionSY<span class="brand-period">.</span></strong><small>MEDIA CONTROL CENTER</small></div></div>
-        <div class="art-orbit" aria-hidden="true"></div>
-        <div class="art-title"><div class="eyebrow">ONE PLACE. ALL YOUR MEDIA.</div><h1>让每一份影像，<br>都有序可寻。</h1><p>连接你的媒体服务，在一个清晰的工作空间里，管理用户、图库与后台任务。</p></div>
-        <div class="art-foot">VISIONSY DASHBOARD &nbsp; / &nbsp; INDEPENDENT BY DESIGN</div>
+    <div class="auth-layout connect-layout" id="startup-shell" aria-busy="true">
+      <section class="auth-art connect-art" aria-label="VisionSY 校园影像管理">
+        <div class="connect-photo" aria-hidden="true"><img src="/campus.webp" alt=""></div>
+        <div class="connect-art-inner">
+          <div class="brand brand-on-photo"><img src="/logo.png" alt=""><div><strong>VisionSY<span class="brand-period">.</span></strong><small>校园影像管理</small></div></div>
+          <div class="art-title"><p class="edition-mark"><span></span>校园影像 · 管理台</p><h1>把校园的每一帧，<br>收进同一本影像年鉴。</h1><p>正在读取本机连接…</p></div>
+          <div class="art-foot"><span>浏览器直连媒体服务</span><span>管理操作不经第三方中转</span></div>
+        </div>
       </section>
-      <section class="auth-form-wrap">
-        <div class="auth-form">
-          <div class="eyebrow">DIRECT TO YOUR MEDIA SERVICE</div><h1>连接媒体服务</h1>
-          <p id="startup-status" role="status">正在读取本机连接…</p>
-          <div class="auth-fields"><label class="field">服务地址<input disabled placeholder="http://127.0.0.1:8000"></label><label class="field">管理密钥<input type="password" disabled placeholder="媒体服务生成的管理密钥"></label></div>
-          <p class="field-help">浏览器直接连接媒体服务，不经过 Dashboard 账号或代理。</p>
+      <section class="auth-form-wrap connect-panel">
+        <div class="connect-stack"><div class="connect-paper"><div class="auth-form connect-form">
+          <div class="connect-heading"><p class="edition-mark"><span></span>连接</p><h1>连接媒体服务</h1><p id="startup-status" role="status">正在读取本机连接…</p></div>
+          <div class="auth-fields connect-fields"><label class="field">服务地址<input disabled placeholder="http://127.0.0.1:8000"></label><label class="field">管理密钥<input type="password" disabled placeholder="媒体服务生成的管理密钥"></label></div>
+          <p class="storage-warning"><strong>密钥提醒</strong> 管理密钥只保存在这台设备上，共用设备请勿勾选“记住”。</p>
           <button class="button primary" disabled id="startup-button">正在连接…</button>
           <noscript><p>请启用 JavaScript 后使用管理控制台。</p></noscript>
-        </div>
+        </div></div></div>
       </section>
     </div>
   </div>

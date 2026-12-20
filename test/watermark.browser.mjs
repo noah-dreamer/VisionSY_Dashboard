@@ -75,7 +75,6 @@ try {
     await p.locator('[name=title]').fill('校运会 · ' + corner + ' ' + stamp);
     for (const [name, value] of Object.entries({
       credit: '摄影社' + stamp.slice(-5),
-      venue: '东操场',
       shot_date: '2026-10-08',
     })) {
       const field = p.locator('[name=' + name + ']');
@@ -117,7 +116,7 @@ try {
     assert.equal(m.derivative_status, 'ready');
     assert.equal(m.watermark_position, corner);
     assert.equal(m.watermark_text || '', label);
-    assert.equal(m.venue, '东操场');
+    assert.equal(Object.hasOwn(m, 'venue'), false);
     await p.reload();
     let img = p.locator('img[src*="/preview"]').first();
     await img.evaluate((i) => i.decode());

@@ -93,6 +93,8 @@ try {
   for(const [width,height] of [[390,844],[760,600]]) {
     await page.setViewportSize({width,height});
     for(const [name,title] of pages) {
+      await page.locator("#nav-open").click();
+      await page.locator("#nav-drawer[open]").waitFor();
       await page.locator(`a.nav-link[href="#${name}"]`).click();
       await page.getByRole('heading',{name:title,exact:true}).waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name}: mobile horizontal overflow`);

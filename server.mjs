@@ -1,6 +1,7 @@
 // Optional static-file server for local use. It serves the dashboard's static
 // modules only: no account API, credentials, proxy or backend vault.
 import { createServer } from 'node:http';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,9 +16,16 @@ const files = {
   '/tag-input.js': ['tag-input.js', 'text/javascript; charset=utf-8'],
   '/entity-picker.js': ['entity-picker.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/workspace.css': ['workspace.css', 'text/css; charset=utf-8'],
+  '/campus.webp': ['campus.webp', 'image/webp'],
   '/logo.png': ['logo.png', 'image/png'],
   '/favicon.ico': ['favicon.ico', 'image/x-icon'],
 };
+// The editorial stylesheet is optional while the new front end is rolled out.
+// Register it only when present so a missing file stays a clean 404, never a 500.
+if (existsSync(join(root, 'edition.css'))) {
+  files['/edition.css'] = ['edition.css', 'text/css; charset=utf-8'];
+}
 
 export function createDashboard() {
   const server = createServer(async (req, res) => {
