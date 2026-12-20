@@ -16,6 +16,7 @@ const files = {
   '/tag-input.js': ['tag-input.js', 'text/javascript; charset=utf-8'],
   '/entity-picker.js': ['entity-picker.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/workspace.css': ['workspace.css', 'text/css; charset=utf-8'],
   '/campus.webp': ['campus.webp', 'image/webp'],
   '/logo.png': ['logo.png', 'image/png'],
   '/favicon.ico': ['favicon.ico', 'image/x-icon'],

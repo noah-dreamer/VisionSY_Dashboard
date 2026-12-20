@@ -97,7 +97,19 @@ function enhance(source) {
   status.setAttribute('aria-live', 'polite');
 
   source.parentNode.insertBefore(editor, source);
-  editor.append(source, chips, draft, error, status);
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'tag-add';
+  add.textContent = '添加';
+  add.disabled = disabled || readOnly;
+  add.addEventListener('click', () => {
+    commit();
+    draft.focus();
+  });
+  const row = document.createElement('div');
+  row.className = 'tag-entry';
+  row.append(draft, add);
+  editor.append(source, chips, row, error, status);
 
   source.type = 'hidden';
   source.removeAttribute('id');

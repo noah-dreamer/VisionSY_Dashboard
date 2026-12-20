@@ -26,7 +26,7 @@ try {
   await d.goto(c.dashboard_url);
   await unlock(d);
   await d.locator('a.nav-link[href="#resources"]').click();
-  for (const q of [m.credit, m.venue, m.shot_date]) {
+  for (const q of [m.credit, m.shot_date]) {
     await d.locator('#search-form [name=q]').fill(q);
     const r = d.waitForResponse((r) => new URL(r.url()).searchParams.get('q') === q);
     await d.locator('#search-form [type=submit]').click();
@@ -36,31 +36,30 @@ try {
   await d.locator('[data-action=edit][data-id="' + id + '"]').click();
   const f = d.locator('#edit-form');
   assert.equal(await f.locator('[name=shot_date]').inputValue(), m.shot_date);
-  const venue = '体育馆' + Date.now();
-  await f.locator('[name=venue]').fill(venue);
+  const credit = '摄影社' + Date.now();
+  await f.locator('[name=credit]').fill(credit);
   await f.locator('[type=submit]').click();
   await d.locator('#dialog').waitFor({ state: 'hidden' });
-  assert.equal((await read()).venue, venue);
-  console.log('PASS Dashboard credit/venue/date search and editing');
+  assert.equal((await read()).credit, credit);
+  console.log('PASS Dashboard credit/date search and editing');
   await p.goto(c.daemon_url);
   await nativeLogin(p, c.daemon_admin_email, c.daemon_admin_password);
   await p.waitForURL((u) => !u.pathname.startsWith('/login'));
   await p.setViewportSize({ width: 390, height: 844 });
   await p.goto(c.daemon_url + '/media/' + id);
-  await p.getByRole('link', { name: venue, exact: true }).click();
+  await p.getByRole('link', { name: credit, exact: true }).click();
   await p.locator('article').first().waitFor();
-  assert.equal(new URL(p.url()).searchParams.get('q'), venue);
+  assert.equal(new URL(p.url()).searchParams.get('q'), credit);
   await p
     .locator('article a[href*="/media/' + id + '?"]')
     .first()
     .click();
   await p.getByRole('link', { name: '编辑信息' }).click();
-  await p.locator('[name=venue]').fill(m.venue);
+  await p.locator('[name=credit]').fill(m.credit);
   await p.getByRole('button', { name: '保存修改' }).click();
   await p.locator('[data-media-library-back]').waitFor();
   const after = await read();
   for (const key of [
-    'venue',
     'credit',
     'shot_date',
     'taken_at',

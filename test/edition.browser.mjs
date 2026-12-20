@@ -46,19 +46,17 @@ async function signIn(page) {
   await page.waitForURL(url => url.origin === origin && !url.pathname.startsWith('/login'));
 }
 async function checkChrome(page, label) {
-  const header = page.locator('.nav-bar.liquid-glass-dark').first();
+  const header = page.locator('.vs-top').first();
   await header.waitFor();
   assert.ok(await header.isVisible(), `${label}: liquid-glass header is missing`);
   const footer = page.locator('footer').first();
   await footer.waitFor();
-  const logos = footer.locator('img');
-  assert.equal(await logos.count(), 2, `${label}: footer must keep both logos`);
+  const logos = header.locator('img');
+  assert.equal(await logos.count(), 2, `${label}: navigation must keep both logos`);
   for (let i = 0; i < 2; i += 1) {
     const logo = logos.nth(i);
-    assert.ok(await logo.isVisible(), `${label}: footer logo ${i + 1} is not visible`);
-    assert.ok(((await logo.getAttribute('src')) || '').trim(), `${label}: footer logo ${i + 1} has no source`);
-    // Lazy footer images can sit far below the mobile fold; bring the image
-    // into view first or a bare decode() may never settle.
+    assert.ok(await logo.isVisible(), `${label}: navigation logo ${i + 1} is not visible`);
+    assert.ok(((await logo.getAttribute('src')) || '').trim(), `${label}: navigation logo ${i + 1} has no source`);
     await logo.scrollIntoViewIfNeeded();
     await logo.evaluate(async image => {
       await Promise.race([
@@ -70,7 +68,7 @@ async function checkChrome(page, label) {
         await new Promise(resolve => setTimeout(resolve, 50));
       }
     });
-    assert.ok(await logo.evaluate(image => image.naturalWidth > 0), `${label}: footer logo ${i + 1} did not load`);
+    assert.ok(await logo.evaluate(image => image.naturalWidth > 0), `${label}: navigation logo ${i + 1} did not load`);
   }
   await page.evaluate(() => window.scrollTo(0, 0));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${label}: horizontal overflow`);
@@ -87,11 +85,16 @@ try {
   await checkChrome(desktop, 'desktop home');
 
   const term = '校运会';
-  const homeSearch = desktop.locator('main input[name=q]').first();
-  await homeSearch.waitFor();
+  assert.equal(await desktop.locator('main input[name=q]').count(), 0);
+  await desktop.locator('.cinema video.live').waitFor();
+  await desktop.locator('[data-next]').click();
+  assert.equal(await desktop.locator('.cinema video').nth(1).evaluate(v=>v.classList.contains('live')),true);
+  await desktop.locator('.vs-tabs a').nth(1).click();
+  const assetSearch = desktop.locator('main input[name=q]').first();
+  await assetSearch.waitFor();
   await Promise.all([
     desktop.waitForURL(url => url.origin === origin && url.pathname === '/media' && url.searchParams.get('view') === 'photos' && url.searchParams.get('q') === term),
-    homeSearch.fill(term).then(() => homeSearch.press('Enter')),
+    assetSearch.fill(term).then(() => assetSearch.press('Enter')),
   ]);
   assert.equal(new URL(desktop.url()).pathname, '/media');
 
@@ -144,7 +147,7 @@ try {
   assert.deepEqual(downloads, [], 'No browser download may be triggered');
   assert.deepEqual(foreignRequests, [], 'Only the isolated origin and the fixed local activation service may be read');
   assert.deepEqual(errors, [], 'Browser exceptions');
-  console.log('PASS desktop/mobile liquid-glass header and two footer logos render from real data');
+  console.log('PASS desktop/mobile liquid-glass header and two navigation logos render from real data');
   console.log('PASS desktop sign-in and features; independent mobile guest view; zero downloads or foreign reads');
 } finally {
   await browser.close();
